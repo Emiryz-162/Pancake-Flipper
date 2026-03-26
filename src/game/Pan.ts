@@ -168,18 +168,23 @@ export class Pan {
     const sin = Math.sin(this.currentAngle);
 
     // Only metal body is drawn. Handle now belongs to the arm asset.
+    // Shape intent: shallow bowl silhouette (\___/).
     const metalHalfW = PAN_WIDTH / 2;
-    const metalHalfH = PAN_VISUAL_METAL_HEIGHT / 2;
     const edgeInset = PAN_VISUAL_EDGE_INSET;
     const frontRim = PAN_VISUAL_FRONT_RIM;
+    const lipHeight = PAN_VISUAL_METAL_HEIGHT * 0.58;
+    const bowlDepth = PAN_VISUAL_METAL_HEIGHT * 0.68;
+    const floorHalfW = metalHalfW - edgeInset * 1.7;
 
     const panLocal = [
-      { x: -metalHalfW + edgeInset, y: -metalHalfH },
-      { x: metalHalfW - edgeInset, y: -metalHalfH - frontRim },
-      { x: metalHalfW, y: 0 },
-      { x: metalHalfW - edgeInset, y: metalHalfH + frontRim },
-      { x: -metalHalfW + edgeInset, y: metalHalfH },
-      { x: -metalHalfW, y: 0 },
+      { x: -metalHalfW, y: -lipHeight },
+      { x: -metalHalfW + edgeInset * 0.75, y: -lipHeight * 0.5 },
+      { x: -metalHalfW + edgeInset * 1.2, y: bowlDepth * 0.18 },
+      { x: -floorHalfW, y: bowlDepth },
+      { x: floorHalfW, y: bowlDepth },
+      { x: metalHalfW - edgeInset * 1.05, y: bowlDepth * 0.22 + frontRim },
+      { x: metalHalfW - edgeInset * 0.6, y: -lipHeight * 0.5 - frontRim },
+      { x: metalHalfW, y: -lipHeight - frontRim },
     ];
 
     const panCorners = panLocal.map((p) =>
