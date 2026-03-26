@@ -19,6 +19,10 @@ export class GameScene extends Phaser.Scene {
     super({ key: 'GameScene' });
   }
 
+  preload(): void {
+    this.load.image('arm', 'assets/hand.png');
+  }
+
   create(): void {
     this.inputManager = new InputManager(this);
     this.pan = new Pan(this);

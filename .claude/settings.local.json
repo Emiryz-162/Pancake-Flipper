@@ -4,7 +4,8 @@
       "mcp__Claude_Preview__preview_start",
       "Bash(netstat -ano)",
       "Bash(taskkill //PID 15464 //F)",
-      "Bash(npx tsc:*)"
+      "Bash(npx tsc:*)",
+      "Bash(dir \"C:\\\\Users\\\\emiry\\\\OneDrive\\\\Documents\\\\Github\\\\pancake\\\\assets\")"
     ]
   }
 }

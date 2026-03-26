@@ -42,11 +42,12 @@ export const PAN_LAUNCH_BASE_FORCE = 0.04; // temel fırlatma kuvveti
 export const PAN_LAUNCH_ANGLE = -Math.PI / 3; // fırlatma yönü (~-60°, yukarı-sola)
 export const PAN_ANGULAR_VELOCITY_FRAMES = 5; // açısal hız hesabı için kaç frame geriye bak
 
-// -- Kol (Arm) --
-export const ARM_SHOULDER_X = GAME_WIDTH * 0.35;
-export const ARM_SHOULDER_Y = GAME_HEIGHT * 0.85;
-export const ARM_COLOR = 0xdeb887; // placeholder ten rengi
-export const ARM_THICKNESS = 12;
+// -- Kol (Arm) Sprite --
+export const ARM_ORIGIN_X = 0.82;  // sprite içinde elin sapı tuttuğu nokta (0=sol kenar, 1=sağ kenar)
+export const ARM_ORIGIN_Y = 0.50;  // sprite içinde dikey merkez
+export const ARM_SCALE    = 0.50;  // sprite ölçeği — pan boyutuna göre ayarlı
+export const ARM_OFFSET_X = 0;     // pivot'a ek yatay ince ayar (px)
+export const ARM_OFFSET_Y = -8;    // pivot'a ek dikey ince ayar (px), asset biraz yukarı taşındı
 
 // -- Pancake Soft-Body (tek satır, ince form) --
 export const PANCAKE_NODE_COUNT = 9;
