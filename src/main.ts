@@ -22,7 +22,7 @@ const config: Phaser.Types.Core.GameConfig = {
     default: 'matter',
     matter: {
       gravity: { x: 0, y: GRAVITY_Y },
-      debug: true, // prototype'da açık, polish'te kapatılacak
+      debug: false,
       constraintIterations: CONSTRAINT_ITERATIONS,
     },
   },

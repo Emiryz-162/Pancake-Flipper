@@ -9,24 +9,24 @@ export const GAME_BG_COLOR = 0x87ceeb; // açık mavi, placeholder
 
 // -- Fizik (Matter.js) --
 export const GRAVITY_Y = 1.5;
-export const CONSTRAINT_ITERATIONS = 8;
+export const CONSTRAINT_ITERATIONS = 10;
 
 // -- Tava (Pan) --
 export const PAN_WIDTH = 200;
 export const PAN_HEIGHT = 22;
 export const PAN_REST_X = GAME_WIDTH / 2;
 export const PAN_REST_Y = GAME_HEIGHT * 0.7;
-export const PAN_REST_ANGLE = 0; // radyan, yatay
-export const PAN_TILT_ANGLE = -0.5; // radyan, sağ uç yukarı kalkar (~28°)
+export const PAN_REST_ANGLE = 0.08; // radyan, dinlenmede hafif sağa yatık
+export const PAN_TILT_ANGLE = -0.58; // radyan, sağ uç daha fazla yukarı kalkar (~33°)
 export const PAN_HANDLE_WIDTH = 40; // placeholder sap genişliği
 export const PAN_PIVOT_TO_CENTER_X = PAN_WIDTH / 2 + PAN_HANDLE_WIDTH; // elde tutulan sap noktasından tava merkezine yatay mesafe
 export const PAN_RAISE_LERP = 0.12; // basılı tutarken açı lerp hızı
 export const PAN_DROP_LERP = 0.22; // bırakıldığında geri dönüş lerp hızı
 export const PAN_RAISE_Y_OFFSET = -30; // basılı tutarken yukarı kayma (px)
-export const PAN_MAX_ANGLE_STEP = 0.038; // tek framede izin verilen max açı değişimi (radyan)
-export const PAN_FRICTION = 0.22; // yapışmayı azaltıp ayrışmayı kolaylaştırır
-export const PAN_STATIC_FRICTION = 0.25;
-export const PAN_RESTITUTION = 0.28;
+export const PAN_MAX_ANGLE_STEP = 0.042; // tek framede izin verilen max açı değişimi (radyan)
+export const PAN_FRICTION = 0.16; // yapışmayı azaltıp ayrışmayı kolaylaştırır
+export const PAN_STATIC_FRICTION = 0.18;
+export const PAN_RESTITUTION = 0.45;
 
 // -- Tava Fırlatma (Launch) --
 export const PAN_LAUNCH_BASE_FORCE = 0.04; // temel fırlatma kuvveti
@@ -39,24 +39,22 @@ export const ARM_SHOULDER_Y = GAME_HEIGHT * 0.85;
 export const ARM_COLOR = 0xdeb887; // placeholder ten rengi
 export const ARM_THICKNESS = 12;
 
-// -- Pancake Soft-Body --
-export const PANCAKE_COLS = 4; // yatayda sütun sayısı
-export const PANCAKE_ROWS = 2; // dikeyde satır sayısı (ince tutmak için 2)
-export const PANCAKE_NODE_RADIUS = 7; // her node'un fizik yarıçapı
-export const PANCAKE_COL_SPACING = 24; // yatay komşu node'lar arası mesafe (px)
-export const PANCAKE_ROW_SPACING = 10; // dikey satır arası mesafe (px) — ince görünüm
-export const PANCAKE_NODE_RESTITUTION = 0.22;
-export const PANCAKE_NODE_FRICTION = 0.35;
-export const PANCAKE_NODE_FRICTION_AIR = 0.012;
-export const PANCAKE_NODE_DENSITY = 0.003;
-export const PANCAKE_HORIZONTAL_STIFFNESS = 0.2; // yatay komşu constraint sertliği
-export const PANCAKE_VERTICAL_STIFFNESS = 0.4; // dikey (üst↔alt) constraint sertliği — kalınlık korunumu
-export const PANCAKE_DIAGONAL_STIFFNESS = 0.15; // çapraz constraint sertliği — kayma önleme
-export const PANCAKE_DAMPING = 0.05; // tüm constraint'lerin sönümlenmesi
-export const PANCAKE_MAX_STRETCH = 1.75; // güvenlik: max uzama oranı
-export const PANCAKE_COLOR = 0xd4a030; // placeholder pancake rengi
-export const PANCAKE_SPAWN_X = PAN_REST_X; // tava merkezinin üstünde
-export const PANCAKE_SPAWN_Y = PAN_REST_Y - 30; // tavadan biraz yukarıda
+// -- Pancake Soft-Body (tek satır, 6 node) --
+export const PANCAKE_NODE_COUNT = 6;
+export const PANCAKE_NODE_RADIUS = 10;
+export const PANCAKE_NODE_SPACING = 18;            // komşu node'lar hafif bindirilir, temas boşluğu azalır
+export const PANCAKE_NODE_RESTITUTION = 0.42;
+export const PANCAKE_NODE_FRICTION = 0.18;
+export const PANCAKE_NODE_FRICTION_AIR = 0.008;
+export const PANCAKE_NODE_DENSITY = 0.002;
+export const PANCAKE_NEIGHBOR_STIFFNESS = 0.85;    // komşu — şekil iskeleti
+export const PANCAKE_SKIP1_STIFFNESS = 0.68;       // 1 atlama — bükülme direnci
+export const PANCAKE_SKIP2_STIFFNESS = 0.52;       // 2 atlama — uzunluk korunumu
+export const PANCAKE_END_STIFFNESS = 0.45;         // uçtan uca — global boy kilidi
+export const PANCAKE_DAMPING = 0.03;
+export const PANCAKE_COLOR = 0xd4a030;
+export const PANCAKE_SPAWN_X = PAN_REST_X;
+export const PANCAKE_SPAWN_Y = PAN_REST_Y - 30;
 
 // -- Flip Detection --
 export const FLIP_FULL_ROTATION = Math.PI * 2; // 360° = 1 flip

@@ -26,7 +26,6 @@ export class GameScene extends Phaser.Scene {
   private handlePreUpdate(): void {
     this.inputManager.update();
     this.pan.update(this.inputManager.isHolding);
-    this.pancake.prePhysicsUpdate();
   }
 
   update(): void {
