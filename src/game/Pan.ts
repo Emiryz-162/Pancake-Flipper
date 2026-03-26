@@ -9,10 +9,27 @@ import {
   PAN_HANDLE_WIDTH,
   PAN_RAISE_LERP,
   PAN_DROP_LERP,
+  PAN_MAX_ANGLE_STEP,
+  PAN_FRICTION,
+  PAN_STATIC_FRICTION,
+  PAN_RESTITUTION,
   PAN_ANGULAR_VELOCITY_FRAMES,
   CATEGORY_PAN,
-  CATEGORY_OMELETTE,
+  CATEGORY_PANCAKE,
 } from '../utils/constants';
+
+type VelocityAwareBodyApi = {
+  setPosition: (
+    body: MatterJS.BodyType,
+    position: { x: number; y: number },
+    updateVelocity?: boolean
+  ) => void;
+  setAngle: (
+    body: MatterJS.BodyType,
+    angle: number,
+    updateVelocity?: boolean
+  ) => void;
+};
 
 export class Pan {
   private scene: Phaser.Scene;
@@ -49,8 +66,11 @@ export class Pan {
         isStatic: true,
         collisionFilter: {
           category: CATEGORY_PAN,
-          mask: CATEGORY_OMELETTE,
+          mask: CATEGORY_PANCAKE,
         },
+        friction: PAN_FRICTION,
+        frictionStatic: PAN_STATIC_FRICTION,
+        restitution: PAN_RESTITUTION,
         label: 'pan',
       }
     );
@@ -74,7 +94,13 @@ export class Pan {
     const lerp = isHolding ? PAN_RAISE_LERP : PAN_DROP_LERP;
 
     // Açıyı lerp ile güncelle
-    this.currentAngle += (targetAngle - this.currentAngle) * lerp;
+    const angleDelta = (targetAngle - this.currentAngle) * lerp;
+    const clampedDelta = Phaser.Math.Clamp(
+      angleDelta,
+      -PAN_MAX_ANGLE_STEP,
+      PAN_MAX_ANGLE_STEP
+    );
+    this.currentAngle += clampedDelta;
 
     // Açı geçmişini kaydet (FIFO)
     this.angleHistory.push(this.currentAngle);
@@ -95,9 +121,10 @@ export class Pan {
     const bodyY = this.pivotY + rotatedY;
     this.currentCenterY = bodyY;
 
-    // Matter body pozisyon ve açısını güncelle
-    this.scene.matter.body.setPosition(this.body, { x: bodyX, y: bodyY });
-    this.scene.matter.body.setAngle(this.body, this.currentAngle);
+    // Kinematik taşıma hızını Matter'a bildir (collision çözümü daha tutarlı olur)
+    const bodyApi = this.scene.matter.body as unknown as VelocityAwareBodyApi;
+    bodyApi.setPosition(this.body, { x: bodyX, y: bodyY }, true);
+    bodyApi.setAngle(this.body, this.currentAngle, true);
 
     // Placeholder grafiği çiz
     this.drawPlaceholder(bodyX, bodyY);
