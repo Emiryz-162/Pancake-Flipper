@@ -50,6 +50,16 @@ import {
   MENU_PANCAKE_RANDOM_FORCE_PUSH_X,
   MENU_PANCAKE_RANDOM_FORCE_PUSH_Y,
   MENU_PANCAKE_RANDOM_FORCE_TORQUE_Y,
+  TUTORIAL_BUTTON_WIDTH,
+  TUTORIAL_BUTTON_HEIGHT,
+  TUTORIAL_BUTTON_Y,
+  TUTORIAL_POPUP_WIDTH,
+  TUTORIAL_POPUP_HEIGHT,
+  TUTORIAL_UI_DEPTH,
+  TUTORIAL_POPUP_MOBILE_SCALE,
+  BACK_MENU_BUTTON_RADIUS,
+  BACK_MENU_BUTTON_MARGIN_LEFT,
+  BACK_MENU_BUTTON_DEPTH,
   UI_FONT_FAMILY,
   UI_FONT_STYLE,
   UI_TEXT_PRIMARY_COLOR,
@@ -71,6 +81,8 @@ type SettingRowUI = {
   toggleHandle: Phaser.GameObjects.Graphics;
   baseY: number;
 };
+
+type TutorialStep = 'none' | 'spawn_prompt' | 'wait_pan_touch' | 'wait_flip' | 'completed';
 
 export class GameScene extends Phaser.Scene {
   private static readonly SETTINGS_STORAGE_KEY = 'pancake.settings.v1';
@@ -100,11 +112,19 @@ export class GameScene extends Phaser.Scene {
   private backgroundMusic?: Phaser.Sound.BaseSound;
 
   // -- Menu state --
-  private gameState: 'menu' | 'game' = 'menu';
+  private gameState: 'menu' | 'game' | 'tutorial' = 'menu';
   private menuOverlay?: Phaser.GameObjects.Rectangle;
   private menuContainer?: Phaser.GameObjects.Container;
   private menuPancakes: Pancake[] = [];
   private menuPancakeSpawnTimer?: Phaser.Time.TimerEvent;
+  private tutorialStep: TutorialStep = 'none';
+  private tutorialBackdrop!: Phaser.GameObjects.Rectangle;
+  private tutorialPopup!: Phaser.GameObjects.Container;
+  private tutorialText!: Phaser.GameObjects.Text;
+  private tutorialOkHit!: Phaser.GameObjects.Rectangle;
+  private tutorialOnClose?: () => void;
+  private isTutorialPopupOpen = false;
+  private backMenuButton!: Phaser.GameObjects.Container;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -126,16 +146,23 @@ export class GameScene extends Phaser.Scene {
     this.createMenuUI();
     this.startMenuPancakeRain();
     this.createSettingsUI();
+    this.createTutorialUI();
+    this.createBackMenuButton();
+    this.layoutTutorialUI();
+    this.layoutBackMenuButton();
+    this.updateBackMenuButtonVisibility();
     this.createMusic();
 
     this.input.on('pointerdown', this.handlePointerDown, this);
     this.events.on(Phaser.Scenes.Events.PRE_UPDATE, this.handlePreUpdate, this);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize, this);
+    this.matter.world.on('collisionstart', this.handleCollisionStart, this);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.off('pointerdown', this.handlePointerDown, this);
       this.events.off(Phaser.Scenes.Events.PRE_UPDATE, this.handlePreUpdate, this);
       this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);
+      this.matter.world.off('collisionstart', this.handleCollisionStart, this);
 
       if (this.pancake) {
         this.pancake.destroy();
@@ -155,6 +182,9 @@ export class GameScene extends Phaser.Scene {
       this.settingsButton.destroy();
       this.settingsBackdrop.destroy();
       this.settingsPanel.destroy();
+      this.tutorialPopup.destroy();
+      this.tutorialBackdrop.destroy();
+      this.backMenuButton.destroy();
 
       if (this.backgroundMusic) {
         this.backgroundMusic.stop();
@@ -168,11 +198,15 @@ export class GameScene extends Phaser.Scene {
     // Browser audio lock'u ilk kullanıcı etkileşiminde açılır.
     this.applyMusicSetting();
 
-    if (this.gameState !== 'game') {
+    if (this.gameState !== 'game' && this.gameState !== 'tutorial') {
       return;
     }
 
     if (this.isSettingsOpen) {
+      return;
+    }
+
+    if (this.isTutorialPopupOpen) {
       return;
     }
 
@@ -186,16 +220,24 @@ export class GameScene extends Phaser.Scene {
 
     const panCenter = this.pan.getCenter();
     const spawnY = this.pan.getTopY() - PANCAKE_RESPAWN_OFFSET_Y;
-    this.pancake = new Pancake(this, panCenter.x, spawnY);
+    this.pancake = new Pancake(this, panCenter.x, spawnY, { centerExpand: true });
 
     this.score = 0;
     this.refreshScoreUI();
     this.previousPancakeAngle = this.pancake.getOrientationAngle();
     this.flipProgress = 0;
+
+    if (this.gameState === 'tutorial' && this.tutorialStep === 'spawn_prompt') {
+      this.tutorialStep = 'wait_pan_touch';
+    }
   }
 
   private handlePreUpdate(): void {
-    if (this.gameState !== 'game') {
+    if (this.gameState !== 'game' && this.gameState !== 'tutorial') {
+      return;
+    }
+
+    if (this.isTutorialPopupOpen) {
       return;
     }
 
@@ -328,6 +370,13 @@ export class GameScene extends Phaser.Scene {
       this.bestScore = this.score;
     }
     this.refreshScoreUI();
+
+    if (this.gameState === 'tutorial' && this.tutorialStep === 'wait_flip') {
+      this.tutorialStep = 'completed';
+      this.showTutorialPopup(
+        'Great! Every 180° flip gives +1 point.\nKeep flipping to build your score.'
+      );
+    }
 
     if (this.scoreContainer) {
       this.tweens.add({
@@ -536,7 +585,74 @@ export class GameScene extends Phaser.Scene {
       }
     );
 
-    this.menuContainer.add([titleLogo, playBtnContainer]);
+    const tutorialBtnContainer = this.add.container(0, TUTORIAL_BUTTON_Y);
+    const tutorialShadow = this.add.graphics();
+    tutorialShadow.fillStyle(0x7a3a00, 1);
+    tutorialShadow.fillRoundedRect(
+      -TUTORIAL_BUTTON_WIDTH / 2,
+      -TUTORIAL_BUTTON_HEIGHT / 2 + 6,
+      TUTORIAL_BUTTON_WIDTH,
+      TUTORIAL_BUTTON_HEIGHT,
+      28
+    );
+
+    const tutorialBg = this.add.graphics();
+    tutorialBg.fillStyle(0xffb347, 1);
+    tutorialBg.fillRoundedRect(
+      -TUTORIAL_BUTTON_WIDTH / 2,
+      -TUTORIAL_BUTTON_HEIGHT / 2,
+      TUTORIAL_BUTTON_WIDTH,
+      TUTORIAL_BUTTON_HEIGHT,
+      28
+    );
+    tutorialBg.lineStyle(4, 0xffffff, 1);
+    tutorialBg.strokeRoundedRect(
+      -TUTORIAL_BUTTON_WIDTH / 2,
+      -TUTORIAL_BUTTON_HEIGHT / 2,
+      TUTORIAL_BUTTON_WIDTH,
+      TUTORIAL_BUTTON_HEIGHT,
+      28
+    );
+
+    const tutorialText = this.add.text(0, 0, 'TUTORIAL', {
+      fontFamily: UI_FONT_FAMILY,
+      fontStyle: UI_FONT_STYLE,
+      fontSize: '28px',
+      color: '#fff6e3',
+      stroke: UI_TEXT_STROKE_COLOR,
+      strokeThickness: 4,
+    }).setOrigin(0.5, 0.5);
+
+    const tutorialHit = this.add
+      .rectangle(0, 0, TUTORIAL_BUTTON_WIDTH, TUTORIAL_BUTTON_HEIGHT, 0xffffff, 0.001)
+      .setOrigin(0.5, 0.5)
+      .setInteractive({ useHandCursor: true });
+
+    tutorialHit.on(
+      'pointerdown',
+      (
+        _p: Phaser.Input.Pointer,
+        _x: number,
+        _y: number,
+        event: Phaser.Types.Input.EventData
+      ) => {
+        event.stopPropagation();
+        this.triggerHaptic('light');
+        this.tweens.add({
+          targets: tutorialBtnContainer,
+          scaleX: 0.96,
+          scaleY: 0.96,
+          duration: 90,
+          yoyo: true,
+          onComplete: () => this.startTutorial(),
+        });
+      }
+    );
+
+    tutorialBtnContainer.add([tutorialShadow, tutorialBg, tutorialText, tutorialHit]);
+    tutorialBtnContainer.setSize(TUTORIAL_BUTTON_WIDTH, TUTORIAL_BUTTON_HEIGHT);
+
+    this.menuContainer.add([titleLogo, playBtnContainer, tutorialBtnContainer]);
   }
 
   private startMenuPancakeRain(): void {
@@ -664,12 +780,319 @@ export class GameScene extends Phaser.Scene {
     this.menuPancakes.length = 0;
   }
 
+  private createBackMenuButton(): void {
+    this.backMenuButton = this.add.container(0, 0).setDepth(BACK_MENU_BUTTON_DEPTH).setVisible(false);
+
+    const radius = BACK_MENU_BUTTON_RADIUS;
+
+    const shadow = this.add.graphics();
+    shadow.fillStyle(0xc56000, 1);
+    shadow.fillCircle(0, 4, radius);
+
+    const bg = this.add.graphics();
+    bg.fillStyle(0xff8c00, 1);
+    bg.fillCircle(0, 0, radius);
+    bg.lineStyle(4, 0xffffff, 1);
+    bg.strokeCircle(0, 0, radius);
+
+    const icon = this.add.text(0, -1, '<', {
+      fontFamily: UI_FONT_FAMILY,
+      fontStyle: UI_FONT_STYLE,
+      fontSize: '30px',
+      color: '#fff6e3',
+      stroke: UI_TEXT_STROKE_COLOR,
+      strokeThickness: 4,
+    }).setOrigin(0.5, 0.5);
+
+    const hit = this.add.circle(0, 0, radius, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
+    hit.on('pointerdown', (_p: any, _x: any, _y: any, event: any) => {
+      event.stopPropagation();
+      this.triggerHaptic('light');
+      this.tweens.add({
+        targets: this.backMenuButton,
+        scaleX: 0.9,
+        scaleY: 0.9,
+        duration: 90,
+        yoyo: true,
+        onComplete: () => this.returnToMainMenu(),
+      });
+    });
+
+    this.backMenuButton.add([shadow, bg, icon, hit]);
+  }
+
+  private layoutBackMenuButton(): void {
+    const view = this.scale.getViewPort();
+    const safeTop = this.isMobile ? SETTINGS_SAFE_TOP_MOBILE : SETTINGS_SAFE_TOP_DESKTOP;
+    this.backMenuButton.setPosition(
+      view.x + BACK_MENU_BUTTON_MARGIN_LEFT + BACK_MENU_BUTTON_RADIUS,
+      view.y + safeTop + BACK_MENU_BUTTON_RADIUS
+    );
+  }
+
+  private updateBackMenuButtonVisibility(): void {
+    this.backMenuButton.setVisible(this.gameState === 'game' || this.gameState === 'tutorial');
+  }
+
+  private returnToMainMenu(): void {
+    if (this.gameState === 'menu') {
+      return;
+    }
+
+    this.gameState = 'menu';
+    this.tutorialStep = 'none';
+    this.setWorldPaused(false);
+
+    if (this.isTutorialPopupOpen) {
+      this.isTutorialPopupOpen = false;
+      this.tutorialOnClose = undefined;
+      this.tutorialBackdrop.setVisible(false);
+      this.tutorialPopup.setVisible(false);
+    }
+    if (this.isSettingsOpen) {
+      this.closeSettingsModal();
+    }
+
+    this.inputManager.setEnabled(false);
+
+    if (this.pancake) {
+      this.pancake.destroy();
+      this.pancake = undefined;
+    }
+    if (this.pan) {
+      this.pan.destroy();
+      this.pan = undefined;
+    }
+
+    this.previousPancakeAngle = undefined;
+    this.flipProgress = 0;
+
+    this.scoreContainer.setAlpha(0).setY(-80).setScale(1);
+    this.bestContainer.setAlpha(0).setY(-38);
+
+    this.menuOverlay?.destroy();
+    this.menuContainer?.destroy();
+    this.menuOverlay = undefined;
+    this.menuContainer = undefined;
+
+    this.createMenuUI();
+    this.startMenuPancakeRain();
+    this.updateBackMenuButtonVisibility();
+  }
+
+  private createTutorialUI(): void {
+    const view = this.scale.getViewPort();
+    this.tutorialBackdrop = this.add
+      .rectangle(0, 0, view.width, view.height, 0x000000, 0.55)
+      .setOrigin(0, 0)
+      .setDepth(TUTORIAL_UI_DEPTH)
+      .setVisible(false)
+      .setInteractive();
+
+    const panelShadow = this.add.graphics();
+    panelShadow.fillStyle(0x703300, 0.35);
+    panelShadow.fillRoundedRect(
+      -TUTORIAL_POPUP_WIDTH / 2,
+      -TUTORIAL_POPUP_HEIGHT / 2 + 8,
+      TUTORIAL_POPUP_WIDTH,
+      TUTORIAL_POPUP_HEIGHT,
+      24
+    );
+
+    const panelBg = this.add.graphics();
+    panelBg.fillStyle(0xfff8ee, 1);
+    panelBg.fillRoundedRect(
+      -TUTORIAL_POPUP_WIDTH / 2,
+      -TUTORIAL_POPUP_HEIGHT / 2,
+      TUTORIAL_POPUP_WIDTH,
+      TUTORIAL_POPUP_HEIGHT,
+      24
+    );
+    panelBg.lineStyle(6, 0xffa000, 1);
+    panelBg.strokeRoundedRect(
+      -TUTORIAL_POPUP_WIDTH / 2,
+      -TUTORIAL_POPUP_HEIGHT / 2,
+      TUTORIAL_POPUP_WIDTH,
+      TUTORIAL_POPUP_HEIGHT,
+      24
+    );
+
+    this.tutorialText = this.add.text(0, -34, '', {
+      fontFamily: UI_FONT_FAMILY,
+      fontStyle: UI_FONT_STYLE,
+      fontSize: '30px',
+      align: 'center',
+      color: UI_TEXT_SECONDARY_COLOR,
+      stroke: UI_TEXT_STROKE_COLOR,
+      strokeThickness: 4,
+      wordWrap: { width: TUTORIAL_POPUP_WIDTH - 56 },
+    }).setOrigin(0.5, 0.5);
+
+    const okBg = this.add.graphics();
+    okBg.fillStyle(0xff8c00, 1);
+    okBg.fillRoundedRect(-86, 62, 172, 56, 20);
+    okBg.lineStyle(4, 0xffffff, 1);
+    okBg.strokeRoundedRect(-86, 62, 172, 56, 20);
+
+    const okText = this.add.text(0, 90, 'OK', {
+      fontFamily: UI_FONT_FAMILY,
+      fontStyle: UI_FONT_STYLE,
+      fontSize: '28px',
+      color: '#fff6e3',
+      stroke: UI_TEXT_STROKE_COLOR,
+      strokeThickness: 4,
+    }).setOrigin(0.5, 0.5);
+
+    this.tutorialOkHit = this.add.rectangle(0, 90, 172, 56, 0xffffff, 0.001)
+      .setOrigin(0.5, 0.5)
+      .setInteractive({ useHandCursor: true });
+    this.tutorialOkHit.on('pointerdown', (_p: any, _x: any, _y: any, event: any) => {
+      event.stopPropagation();
+      this.closeTutorialPopup();
+    });
+
+    this.tutorialPopup = this.add.container(0, 0, [
+      panelShadow,
+      panelBg,
+      this.tutorialText,
+      okBg,
+      okText,
+      this.tutorialOkHit,
+    ]);
+    this.tutorialPopup.setScale(this.isMobile ? TUTORIAL_POPUP_MOBILE_SCALE : 1);
+    this.tutorialPopup.setDepth(TUTORIAL_UI_DEPTH + 1);
+    this.tutorialPopup.setVisible(false);
+  }
+
+  private showTutorialPopup(text: string, onClose?: () => void): void {
+    this.tutorialText.setText(text);
+    this.tutorialOnClose = onClose;
+    this.isTutorialPopupOpen = true;
+    this.tutorialBackdrop.setVisible(true);
+    this.tutorialPopup.setVisible(true);
+    this.setWorldPaused(true);
+    this.inputManager.setEnabled(false);
+  }
+
+  private closeTutorialPopup(): void {
+    if (!this.isTutorialPopupOpen) {
+      return;
+    }
+
+    this.isTutorialPopupOpen = false;
+    this.tutorialBackdrop.setVisible(false);
+    this.tutorialPopup.setVisible(false);
+    this.setWorldPaused(false);
+
+    if (!this.isSettingsOpen && (this.gameState === 'game' || this.gameState === 'tutorial')) {
+      this.inputManager.setEnabled(true);
+    }
+
+    const onClose = this.tutorialOnClose;
+    this.tutorialOnClose = undefined;
+    onClose?.();
+  }
+
+  private setWorldPaused(paused: boolean): void {
+    const world = this.matter.world as any;
+    if (paused) {
+      if (typeof world.pause === 'function') {
+        world.pause();
+        return;
+      }
+      if (world.engine?.timing) {
+        world.engine.timing.timeScale = 0;
+      }
+      return;
+    }
+
+    if (typeof world.resume === 'function') {
+      world.resume();
+      return;
+    }
+    if (world.engine?.timing) {
+      world.engine.timing.timeScale = 1;
+    }
+  }
+
+  private handleCollisionStart(event: any): void {
+    if (
+      this.gameState !== 'tutorial' ||
+      this.tutorialStep !== 'wait_pan_touch' ||
+      !this.pan ||
+      !this.pancake ||
+      this.isTutorialPopupOpen
+    ) {
+      return;
+    }
+
+    const panBody = this.pan.body;
+    for (const pair of event.pairs ?? []) {
+      const bodyA = pair.bodyA as MatterJS.BodyType;
+      const bodyB = pair.bodyB as MatterJS.BodyType;
+      const hitPan = bodyA === panBody || bodyB === panBody;
+      if (!hitPan) {
+        continue;
+      }
+
+      const other = bodyA === panBody ? bodyB : bodyA;
+      if (this.pancake.nodes.includes(other)) {
+        this.tutorialStep = 'wait_flip';
+        this.showTutorialPopup('Click and hold to move the pan.\nTry to flip!');
+        break;
+      }
+    }
+  }
+
+  private startTutorial(): void {
+    if (this.gameState !== 'menu') return;
+    this.gameState = 'tutorial';
+    this.tutorialStep = 'spawn_prompt';
+    this.pan = new Pan(this);
+    this.stopMenuPancakeRain();
+
+    this.tweens.add({
+      targets: [this.menuOverlay, this.menuContainer],
+      alpha: 0,
+      duration: 320,
+      ease: 'Power2.In',
+      onComplete: () => {
+        this.menuOverlay?.destroy();
+        this.menuContainer?.destroy();
+        this.menuOverlay = undefined;
+        this.menuContainer = undefined;
+      },
+    });
+
+    this.tweens.add({
+      targets: this.scoreContainer,
+      y: SCORE_TEXT_Y,
+      alpha: 1,
+      duration: 600,
+      ease: 'Back.Out',
+      delay: 180,
+    });
+    this.tweens.add({
+      targets: this.bestContainer,
+      y: SCORE_TEXT_Y + 65,
+      alpha: 1,
+      duration: 600,
+      ease: 'Back.Out',
+      delay: 260,
+    });
+
+    this.showTutorialPopup('Tap anywhere to spawn a pancake.');
+    this.updateBackMenuButtonVisibility();
+  }
+
   private startGame(): void {
     if (this.gameState !== 'menu') return;
     this.gameState = 'game';
+    this.tutorialStep = 'none';
     this.pan = new Pan(this);
     this.stopMenuPancakeRain();
     this.inputManager.setEnabled(true);
+    this.updateBackMenuButtonVisibility();
 
     // Fade out menu elements
     this.tweens.add({
@@ -866,7 +1289,9 @@ export class GameScene extends Phaser.Scene {
   private closeSettingsModal(): void {
     if (!this.isSettingsOpen) return;
     this.isSettingsOpen = false;
-    this.gameState === 'game' && this.inputManager.setEnabled(true);
+    if ((this.gameState === 'game' || this.gameState === 'tutorial') && !this.isTutorialPopupOpen) {
+      this.inputManager.setEnabled(true);
+    }
 
     this.tweens.add({
       targets: this.settingsPanel,
@@ -913,6 +1338,8 @@ export class GameScene extends Phaser.Scene {
 
   private handleResize(): void {
     this.layoutSettingsUI();
+    this.layoutTutorialUI();
+    this.layoutBackMenuButton();
   }
 
   private layoutSettingsUI(): void {
@@ -931,6 +1358,14 @@ export class GameScene extends Phaser.Scene {
     this.settingsBackdrop.setSize(viewWidth, viewHeight);
     this.settingsBackdrop.setDisplaySize(viewWidth, viewHeight);
     this.settingsPanel.setPosition(viewX + viewWidth / 2, viewY + viewHeight / 2);
+  }
+
+  private layoutTutorialUI(): void {
+    const view = this.scale.getViewPort();
+    this.tutorialBackdrop.setPosition(view.x, view.y);
+    this.tutorialBackdrop.setSize(view.width, view.height);
+    this.tutorialBackdrop.setDisplaySize(view.width, view.height);
+    this.tutorialPopup.setPosition(view.x + view.width / 2, view.y + view.height / 2);
   }
 
   private loadSettings(): SettingsState {

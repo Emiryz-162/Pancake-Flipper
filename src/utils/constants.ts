@@ -81,6 +81,8 @@ export const PANCAKE_COLOR = 0xf39a2b;
 export const PANCAKE_STROKE_COLOR = 0xb46312;
 export const PANCAKE_SPAWN_X = PAN_REST_X;
 export const PANCAKE_SPAWN_Y = PAN_REST_Y - 30;
+export const PANCAKE_CENTER_EXPAND_VX = 1.24;
+export const PANCAKE_CENTER_EXPAND_VY_JITTER = 0.08;
 
 // -- Flip Detection --
 export const FLIP_FULL_ROTATION = Math.PI * 2; // 360° = 1 flip
@@ -142,6 +144,20 @@ export const MENU_PANCAKE_RANDOM_FORCE_CHANCE = 0.08;
 export const MENU_PANCAKE_RANDOM_FORCE_PUSH_X = 0.000035;
 export const MENU_PANCAKE_RANDOM_FORCE_PUSH_Y = 0.000045;
 export const MENU_PANCAKE_RANDOM_FORCE_TORQUE_Y = 0.00012;
+
+// -- Tutorial UI --
+export const TUTORIAL_BUTTON_WIDTH = 190;
+export const TUTORIAL_BUTTON_HEIGHT = 56;
+export const TUTORIAL_BUTTON_Y = 152;
+export const TUTORIAL_POPUP_WIDTH = 460;
+export const TUTORIAL_POPUP_HEIGHT = 260;
+export const TUTORIAL_UI_DEPTH = 2300;
+export const TUTORIAL_POPUP_MOBILE_SCALE = 0.70;
+
+// -- Back To Menu Button --
+export const BACK_MENU_BUTTON_RADIUS = 24;
+export const BACK_MENU_BUTTON_MARGIN_LEFT = 16;
+export const BACK_MENU_BUTTON_DEPTH = 2105;
 
 // -- Typography (Logo uyumlu) --
 export const UI_FONT_FAMILY = '"Baloo 2", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';

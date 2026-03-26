@@ -21,6 +21,8 @@ import {
   PANCAKE_PENETRATION_X_PADDING,
   PANCAKE_PENETRATION_PREV_SIDE_EPSILON,
   PANCAKE_STROKE_COLOR,
+  PANCAKE_CENTER_EXPAND_VX,
+  PANCAKE_CENTER_EXPAND_VY_JITTER,
   PAN_WIDTH,
   PAN_HEIGHT,
   PANCAKE_COLOR,
@@ -29,6 +31,10 @@ import {
   CATEGORY_PAN,
   CATEGORY_PANCAKE,
 } from '../utils/constants';
+
+type PancakeSpawnOptions = {
+  centerExpand?: boolean;
+};
 
 /**
  * Tek satır soft-body pancake.
@@ -47,6 +53,7 @@ export class Pancake {
   private graphics: Phaser.GameObjects.Graphics;
   private previousPositions: { x: number; y: number }[] = [];
   private previousPanState?: { x: number; y: number; angle: number };
+  private readonly centerExpand: boolean;
 
   private bodyApi: {
     applyForce: (
@@ -64,8 +71,14 @@ export class Pancake {
     ) => void;
   };
 
-  constructor(scene: Phaser.Scene, spawnX = PANCAKE_SPAWN_X, spawnY = PANCAKE_SPAWN_Y) {
+  constructor(
+    scene: Phaser.Scene,
+    spawnX = PANCAKE_SPAWN_X,
+    spawnY = PANCAKE_SPAWN_Y,
+    options: PancakeSpawnOptions = {}
+  ) {
     this.scene = scene;
+    this.centerExpand = options.centerExpand ?? false;
     this.graphics = scene.add.graphics();
     this.bodyApi = this.scene.matter.body as unknown as {
       applyForce: (
@@ -89,11 +102,11 @@ export class Pancake {
 
   private createNodes(spawnX: number, spawnY: number): void {
     const totalWidth = (PANCAKE_NODE_COUNT - 1) * PANCAKE_NODE_SPACING;
-    const startX = spawnX - totalWidth / 2;
+    const startX = this.centerExpand ? spawnX : spawnX - totalWidth / 2;
 
     for (let i = 0; i < PANCAKE_NODE_COUNT; i++) {
       const node = this.scene.matter.add.circle(
-        startX + i * PANCAKE_NODE_SPACING,
+        this.centerExpand ? startX : startX + i * PANCAKE_NODE_SPACING,
         spawnY,
         PANCAKE_NODE_RADIUS,
         {
@@ -134,6 +147,23 @@ export class Pancake {
       s * (PANCAKE_NODE_COUNT - 1),
       PANCAKE_END_STIFFNESS
     );
+
+    if (this.centerExpand) {
+      this.applyCenterExpandImpulse();
+    }
+  }
+
+  private applyCenterExpandImpulse(): void {
+    const midIndex = (PANCAKE_NODE_COUNT - 1) / 2;
+
+    for (let i = 0; i < PANCAKE_NODE_COUNT; i++) {
+      const node = this.nodes[i];
+      const normalizedOffset = midIndex > 0 ? (i - midIndex) / midIndex : 0;
+      this.bodyApi.setVelocity(node, {
+        x: normalizedOffset * PANCAKE_CENTER_EXPAND_VX,
+        y: Phaser.Math.FloatBetween(-PANCAKE_CENTER_EXPAND_VY_JITTER, PANCAKE_CENTER_EXPAND_VY_JITTER),
+      });
+    }
   }
 
   private addConstraint(
