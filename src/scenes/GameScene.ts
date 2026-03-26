@@ -21,13 +21,9 @@ import {
   POINT_SFX_VOLUME,
   SETTINGS_SAFE_TOP_DESKTOP,
   SETTINGS_SAFE_TOP_MOBILE,
-  SETTINGS_BUTTON_RADIUS,
-  SETTINGS_BUTTON_MARGIN_RIGHT,
   SETTINGS_MODAL_WIDTH,
   SETTINGS_MODAL_HEIGHT,
   SETTINGS_UI_DEPTH,
-  MENU_LOGO_SCALE_MOBILE,
-  MENU_LOGO_SCALE_DESKTOP,
   MENU_PANCAKE_DEPTH,
   MENU_PANCAKE_MAX_ACTIVE,
   MENU_PANCAKE_SPAWN_INTERVAL_MIN_MS,
@@ -51,9 +47,6 @@ import {
   MENU_PANCAKE_RANDOM_FORCE_TORQUE_Y,
   MENU_PANCAKE_MOTION_FREQ_MIN,
   MENU_PANCAKE_MOTION_FREQ_MAX,
-  TUTORIAL_BUTTON_WIDTH,
-  TUTORIAL_BUTTON_HEIGHT,
-  TUTORIAL_BUTTON_Y,
   TUTORIAL_POPUP_WIDTH,
   TUTORIAL_POPUP_HEIGHT,
   TUTORIAL_UI_DEPTH,
@@ -116,7 +109,6 @@ export class GameScene extends Phaser.Scene {
   private hasSubmittedScoreForCurrentPancake = false;
 
   private settings: SettingsState = { music: true, fx: true, haptics: true };
-  private settingsButton!: Phaser.GameObjects.Container;
   private settingsBackdrop!: Phaser.GameObjects.Rectangle;
   private settingsPanel!: Phaser.GameObjects.Container;
   private settingRows: SettingRowUI[] = [];
@@ -146,7 +138,6 @@ export class GameScene extends Phaser.Scene {
 
   preload(): void {
     this.load.image('arm', 'assets/hand.png');
-    this.load.image('logo', 'assets/Logo.png');
     this.load.audio('point', 'assets/Point.mp3');
     this.load.audio('bgm', 'assets/Pancake Main Theme.mp3');
   }
@@ -166,6 +157,8 @@ export class GameScene extends Phaser.Scene {
     this.layoutBackMenuButton();
     this.updateBackMenuButtonVisibility();
     this.createMusic();
+    this.emitGameStateChangeEvent();
+    this.emitSettingsVisibilityEvent();
 
     this.input.on('pointerdown', this.handlePointerDown, this);
     this.events.on(Phaser.Scenes.Events.PRE_UPDATE, this.handlePreUpdate, this);
@@ -193,7 +186,6 @@ export class GameScene extends Phaser.Scene {
 
       this.scoreContainer?.destroy();
       this.bestContainer?.destroy();
-      this.settingsButton.destroy();
       this.settingsBackdrop.destroy();
       this.settingsPanel.destroy();
       this.tutorialPopup.destroy();
@@ -206,6 +198,41 @@ export class GameScene extends Phaser.Scene {
         this.backgroundMusic = undefined;
       }
     });
+  }
+
+  public startGameFromUi(): void {
+    this.applyMusicSetting();
+    this.startGame();
+  }
+
+  public startTutorialFromUi(): void {
+    this.applyMusicSetting();
+    this.startTutorial();
+  }
+
+  public toggleSettingsFromUi(): void {
+    this.applyMusicSetting();
+    if (this.isSettingsOpen) {
+      this.closeSettingsModal();
+      return;
+    }
+    this.openSettingsModal();
+  }
+
+  private emitGameStateChangeEvent(): void {
+    window.dispatchEvent(
+      new CustomEvent('pancake:statechange', {
+        detail: { state: this.gameState },
+      })
+    );
+  }
+
+  private emitSettingsVisibilityEvent(): void {
+    window.dispatchEvent(
+      new CustomEvent('pancake:settingschange', {
+        detail: { isOpen: this.isSettingsOpen },
+      })
+    );
   }
 
   private handlePointerDown(): void {
@@ -483,192 +510,6 @@ export class GameScene extends Phaser.Scene {
       .setInteractive();
 
     this.menuContainer = this.add.container(cx, cy).setDepth(1501);
-
-    const titleBaseY = this.isMobile ? -108 : -136;
-    const titleFloatY = this.isMobile ? -118 : -151;
-    const logoScale = this.isMobile ? MENU_LOGO_SCALE_MOBILE : MENU_LOGO_SCALE_DESKTOP;
-
-    // Title logo (text yerine asset)
-    const titleLogo = this.add.image(0, titleBaseY, 'logo').setOrigin(0.5).setScale(logoScale);
-
-    // Floating title animation
-    this.tweens.add({
-      targets: titleLogo,
-      y: titleFloatY,
-      duration: 1500,
-      ease: 'Sine.easeInOut',
-      yoyo: true,
-      repeat: -1,
-    });
-
-    // Play Button Group inside container
-    const playBtnContainer = this.add.container(0, 72);
-
-    const btnWidth = 240;
-    const btnHeight = 80;
-    
-    // Bottom shadow lip for 3d effect
-    const playBtnShadow = this.add.graphics();
-    playBtnShadow.fillStyle(0xc25100, 1);
-    playBtnShadow.fillRoundedRect(-btnWidth/2, -btnHeight/2 + 8, btnWidth, btnHeight, 40);
-
-    const playBtnBg = this.add.graphics();
-    playBtnBg.fillStyle(0xff6a00, 1);
-    playBtnBg.fillRoundedRect(-btnWidth/2, -btnHeight/2, btnWidth, btnHeight, 40);
-    playBtnBg.lineStyle(6, 0xffffff, 1);
-    playBtnBg.strokeRoundedRect(-btnWidth/2, -btnHeight/2, btnWidth, btnHeight, 40);
-
-    const playText = this.add.text(0, 0, '▶ PLAY', {
-      fontFamily: UI_FONT_FAMILY,
-      fontStyle: UI_FONT_STYLE,
-      fontSize: '36px',
-      color: UI_TEXT_SECONDARY_COLOR,
-      stroke: UI_TEXT_STROKE_COLOR,
-      strokeThickness: 5,
-    }).setOrigin(0.5, 0.5);
-
-    const playBtnHit = this.add
-      .rectangle(0, 0, btnWidth, btnHeight, 0xffffff, 0.001)
-      .setOrigin(0.5, 0.5)
-      .setInteractive({ useHandCursor: true });
-
-    playBtnContainer.add([playBtnShadow, playBtnBg, playText, playBtnHit]);
-    playBtnContainer.setSize(btnWidth, btnHeight);
-
-    // Breathing pulse animation for play button
-    const pulseTween = this.tweens.add({
-      targets: playBtnContainer,
-      scaleX: 1.05,
-      scaleY: 1.05,
-      duration: 800,
-      ease: 'Sine.easeInOut',
-      yoyo: true,
-      repeat: -1,
-    });
-
-    // Interactions
-    playBtnHit.on('pointerover', () => {
-      pulseTween.pause();
-      this.tweens.add({
-        targets: playBtnContainer,
-        scaleX: 1.1,
-        scaleY: 1.1,
-        duration: 150,
-      });
-      playBtnBg.clear();
-      playBtnBg.fillStyle(0xff8c42, 1); // Brighter hover color
-      playBtnBg.fillRoundedRect(-btnWidth/2, -btnHeight/2, btnWidth, btnHeight, 40);
-      playBtnBg.lineStyle(6, 0xffffff, 1);
-      playBtnBg.strokeRoundedRect(-btnWidth/2, -btnHeight/2, btnWidth, btnHeight, 40);
-    });
-
-    playBtnHit.on('pointerout', () => {
-      this.tweens.add({
-        targets: playBtnContainer,
-        scaleX: 1,
-        scaleY: 1,
-        duration: 150,
-        onComplete: () => pulseTween.resume()
-      });
-      playBtnBg.clear();
-      playBtnBg.fillStyle(0xff6a00, 1);
-      playBtnBg.fillRoundedRect(-btnWidth/2, -btnHeight/2, btnWidth, btnHeight, 40);
-      playBtnBg.lineStyle(6, 0xffffff, 1);
-      playBtnBg.strokeRoundedRect(-btnWidth/2, -btnHeight/2, btnWidth, btnHeight, 40);
-    });
-
-    playBtnHit.on(
-      'pointerdown',
-      (
-        _p: Phaser.Input.Pointer,
-        _x: number,
-        _y: number,
-        event: Phaser.Types.Input.EventData
-      ) => {
-        event.stopPropagation();
-        this.triggerHaptic('medium');
-        
-        // Push in animation
-        this.tweens.add({
-          targets: playBtnContainer,
-          scaleX: 0.95,
-          scaleY: 0.95,
-          y: playBtnContainer.y + 6,
-          duration: 100,
-          yoyo: true,
-          onComplete: () => this.startGame()
-        });
-      }
-    );
-
-    const tutorialBtnContainer = this.add.container(0, TUTORIAL_BUTTON_Y);
-    const tutorialShadow = this.add.graphics();
-    tutorialShadow.fillStyle(0x7a3a00, 1);
-    tutorialShadow.fillRoundedRect(
-      -TUTORIAL_BUTTON_WIDTH / 2,
-      -TUTORIAL_BUTTON_HEIGHT / 2 + 6,
-      TUTORIAL_BUTTON_WIDTH,
-      TUTORIAL_BUTTON_HEIGHT,
-      28
-    );
-
-    const tutorialBg = this.add.graphics();
-    tutorialBg.fillStyle(0xffb347, 1);
-    tutorialBg.fillRoundedRect(
-      -TUTORIAL_BUTTON_WIDTH / 2,
-      -TUTORIAL_BUTTON_HEIGHT / 2,
-      TUTORIAL_BUTTON_WIDTH,
-      TUTORIAL_BUTTON_HEIGHT,
-      28
-    );
-    tutorialBg.lineStyle(4, 0xffffff, 1);
-    tutorialBg.strokeRoundedRect(
-      -TUTORIAL_BUTTON_WIDTH / 2,
-      -TUTORIAL_BUTTON_HEIGHT / 2,
-      TUTORIAL_BUTTON_WIDTH,
-      TUTORIAL_BUTTON_HEIGHT,
-      28
-    );
-
-    const tutorialText = this.add.text(0, 0, 'TUTORIAL', {
-      fontFamily: UI_FONT_FAMILY,
-      fontStyle: UI_FONT_STYLE,
-      fontSize: '28px',
-      color: '#fff6e3',
-      stroke: UI_TEXT_STROKE_COLOR,
-      strokeThickness: 4,
-    }).setOrigin(0.5, 0.5);
-
-    const tutorialHit = this.add
-      .rectangle(0, 0, TUTORIAL_BUTTON_WIDTH, TUTORIAL_BUTTON_HEIGHT, 0xffffff, 0.001)
-      .setOrigin(0.5, 0.5)
-      .setInteractive({ useHandCursor: true });
-
-    tutorialHit.on(
-      'pointerdown',
-      (
-        _p: Phaser.Input.Pointer,
-        _x: number,
-        _y: number,
-        event: Phaser.Types.Input.EventData
-      ) => {
-        event.stopPropagation();
-        this.triggerHaptic('light');
-        this.tweens.add({
-          targets: tutorialBtnContainer,
-          scaleX: 0.96,
-          scaleY: 0.96,
-          duration: 90,
-          yoyo: true,
-          onComplete: () => this.startTutorial(),
-        });
-      }
-    );
-
-    tutorialBtnContainer.add([tutorialShadow, tutorialBg, tutorialText, tutorialHit]);
-    tutorialBtnContainer.setSize(TUTORIAL_BUTTON_WIDTH, TUTORIAL_BUTTON_HEIGHT);
-
-    this.menuContainer.add([titleLogo, playBtnContainer, tutorialBtnContainer]);
   }
 
   private startMenuPancakeRain(): void {
@@ -921,6 +762,7 @@ export class GameScene extends Phaser.Scene {
     this.createMenuUI();
     this.startMenuPancakeRain();
     this.updateBackMenuButtonVisibility();
+    this.emitGameStateChangeEvent();
   }
 
   private createTutorialUI(): void {
@@ -1090,6 +932,7 @@ export class GameScene extends Phaser.Scene {
   private startTutorial(): void {
     if (this.gameState !== 'menu') return;
     this.gameState = 'tutorial';
+    this.emitGameStateChangeEvent();
     this.tutorialStep = 'spawn_prompt';
     this.pan = new Pan(this);
     this.stopMenuPancakeRain();
@@ -1131,6 +974,7 @@ export class GameScene extends Phaser.Scene {
   private startGame(): void {
     if (this.gameState !== 'menu') return;
     this.gameState = 'game';
+    this.emitGameStateChangeEvent();
     this.tutorialStep = 'none';
     this.pan = new Pan(this);
     this.stopMenuPancakeRain();
@@ -1217,49 +1061,6 @@ export class GameScene extends Phaser.Scene {
     this.createSettingRow('FX', 'fx', 25);
     this.createSettingRow('Haptics', 'haptics', 85);
 
-    this.settingsButton = this.add.container(0, 0).setDepth(SETTINGS_UI_DEPTH + 2);
-
-    const btnRadius = SETTINGS_BUTTON_RADIUS;
-    const sBtnShadow = this.add.graphics();
-    sBtnShadow.fillStyle(0xc56000, 1);
-    sBtnShadow.fillCircle(0, 5, btnRadius);
-
-    const sBtnBg = this.add.graphics();
-    sBtnBg.fillStyle(0xff8c00, 1);
-    sBtnBg.fillCircle(0, 0, btnRadius);
-    sBtnBg.lineStyle(4, 0xffffff, 1);
-    sBtnBg.strokeCircle(0, 0, btnRadius);
-
-    const sBtnIcon = this.add.text(0, 0, '\u2699', {
-      fontFamily: UI_FONT_FAMILY,
-      fontSize: '34px',
-      color: '#ffffff',
-    }).setOrigin(0.5, 0.5);
-
-    const sBtnHit = this.add.circle(0, 0, btnRadius, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
-
-    this.settingsButton.add([sBtnShadow, sBtnBg, sBtnIcon, sBtnHit]);
-
-    sBtnHit.on('pointerdown', (_p: any,  _x: any,  _y: any, event: any) => {
-      event.stopPropagation();
-      this.triggerHaptic('light');
-
-      this.tweens.add({
-        targets: this.settingsButton,
-        scaleX: 0.85,
-        scaleY: 0.85,
-        duration: 80,
-        yoyo: true,
-        onComplete: () => {
-          if (this.isSettingsOpen) {
-            this.closeSettingsModal();
-          } else {
-            this.openSettingsModal();
-          }
-        }
-      });
-    });
-
     this.layoutSettingsUI();
     this.refreshSettingsUI();
   }
@@ -1313,6 +1114,7 @@ export class GameScene extends Phaser.Scene {
   private openSettingsModal(): void {
     if (this.isSettingsOpen) return;
     this.isSettingsOpen = true;
+    this.emitSettingsVisibilityEvent();
     this.settingsBackdrop.setVisible(true);
     this.settingsPanel.setVisible(true);
     this.settingsPanel.setAlpha(0);
@@ -1346,6 +1148,7 @@ export class GameScene extends Phaser.Scene {
       onComplete: () => {
         this.settingsBackdrop.setVisible(false);
         this.settingsPanel.setVisible(false);
+        this.emitSettingsVisibilityEvent();
       }
     });
   }
@@ -1387,18 +1190,10 @@ export class GameScene extends Phaser.Scene {
 
   private layoutSettingsUI(): void {
     const view = this.scale.getViewPort();
-    const safeTopPx = this.isMobile ? SETTINGS_SAFE_TOP_MOBILE : SETTINGS_SAFE_TOP_DESKTOP;
-    const safeTopWorld = this.getSafeTopWorld(safeTopPx);
     const viewX = view.x;
     const viewY = view.y;
     const viewWidth = view.width;
     const viewHeight = view.height;
-    const settingsY = viewY + safeTopWorld + SETTINGS_BUTTON_RADIUS;
-
-    this.settingsButton.setPosition(
-      viewX + viewWidth - SETTINGS_BUTTON_MARGIN_RIGHT - SETTINGS_BUTTON_RADIUS,
-      settingsY
-    );
     this.settingsBackdrop.setPosition(viewX, viewY);
     this.settingsBackdrop.setSize(viewWidth, viewHeight);
     this.settingsBackdrop.setDisplaySize(viewWidth, viewHeight);

@@ -36,5 +36,58 @@ const config: Phaser.Types.Core.GameConfig = {
 
 const game = new Phaser.Game(config);
 
-// Debug erişimi — prototype'da kullanılacak, ship'te kaldırılacak
+const getGameScene = (): GameScene | undefined => {
+  const scene = game.scene.keys.GameScene;
+  return scene instanceof GameScene ? scene : undefined;
+};
+
+const menuUi = document.getElementById('menu-ui');
+const playButton = document.getElementById('play-button');
+const tutorialButton = document.getElementById('tutorial-button');
+const settingsButton = document.getElementById('settings-button');
+let currentState: 'menu' | 'game' | 'tutorial' = 'menu';
+let isSettingsOpen = false;
+
+const syncMenuVisibility = (): void => {
+  if (!menuUi) {
+    return;
+  }
+  const showMenu = currentState === 'menu' && !isSettingsOpen;
+  menuUi.classList.toggle('hidden', !showMenu);
+};
+
+playButton?.addEventListener('click', (event) => {
+  event.preventDefault();
+  getGameScene()?.startGameFromUi();
+});
+
+tutorialButton?.addEventListener('click', (event) => {
+  event.preventDefault();
+  getGameScene()?.startTutorialFromUi();
+});
+
+settingsButton?.addEventListener('click', (event) => {
+  event.preventDefault();
+  getGameScene()?.toggleSettingsFromUi();
+});
+
+window.addEventListener('pancake:statechange', (event: Event) => {
+  const state = (event as CustomEvent<{ state?: 'menu' | 'game' | 'tutorial' }>).detail?.state;
+  if (!state) {
+    return;
+  }
+  currentState = state;
+  syncMenuVisibility();
+});
+
+window.addEventListener('pancake:settingschange', (event: Event) => {
+  const nextOpen = (event as CustomEvent<{ isOpen?: boolean }>).detail?.isOpen;
+  if (typeof nextOpen !== 'boolean') {
+    return;
+  }
+  isSettingsOpen = nextOpen;
+  syncMenuVisibility();
+});
+
+// Debug erisimi - prototype'da kullanilacak, ship'te kaldirilacak
 (window as unknown as Record<string, unknown>).__GAME__ = game;
