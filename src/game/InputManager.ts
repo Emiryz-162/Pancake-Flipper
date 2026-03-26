@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 
 export class InputManager {
   private scene: Phaser.Scene;
+  private enabled = true;
 
   /** Oyuncu şu an basılı tutuyor mu */
   isHolding = false;
@@ -20,20 +21,37 @@ export class InputManager {
   }
 
   private onPointerDown(): void {
+    if (!this.enabled) {
+      return;
+    }
     this.isHolding = true;
     this.holdStartTime = this.scene.time.now;
     this.holdDuration = 0;
   }
 
   private onPointerUp(): void {
+    if (!this.enabled) {
+      return;
+    }
     this.isHolding = false;
     this.holdDuration = this.scene.time.now - this.holdStartTime;
   }
 
   /** Her frame çağrılır — holdDuration'ı günceller */
   update(): void {
+    if (!this.enabled) {
+      return;
+    }
     if (this.isHolding) {
       this.holdDuration = this.scene.time.now - this.holdStartTime;
+    }
+  }
+
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    if (!enabled) {
+      this.isHolding = false;
+      this.holdDuration = 0;
     }
   }
 

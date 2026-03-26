@@ -96,3 +96,20 @@ export const CATEGORY_PANCAKE = 0x0002;
 // -- Skor UI --
 export const SCORE_TEXT_X = GAME_WIDTH / 2;
 export const SCORE_TEXT_Y = 50;
+
+// -- Puan Popup / SFX --
+export const POINT_POPUP_RANDOM_X = 34; // +1 metninin yatay rastgele saçılma yarıçapı
+export const POINT_POPUP_RANDOM_Y = 14; // +1 metninin dikey rastgele saçılma yarıçapı
+export const POINT_POPUP_RISE_Y = 72; // +1 metninin yukarı çıkış mesafesi
+export const POINT_POPUP_DURATION = 520; // +1 metninin ekranda kalış süresi (ms)
+export const POINT_POPUP_FONT_SIZE = 34;
+export const POINT_POPUP_DEPTH = 1100;
+export const POINT_SFX_VOLUME = 0.55;
+
+// -- Settings Modal --
+export const SETTINGS_SAFE_TOP_DESKTOP = 45;
+export const SETTINGS_SAFE_TOP_MOBILE = 120;
+export const SETTINGS_BUTTON_SIZE = 44;
+export const SETTINGS_MODAL_WIDTH = 340;
+export const SETTINGS_MODAL_HEIGHT = 250;
+export const SETTINGS_UI_DEPTH = 2000;
