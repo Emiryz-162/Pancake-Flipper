@@ -3,8 +3,11 @@
 // ============================================
 
 // -- Ekran / Layout --
-export const GAME_WIDTH = 800;
-export const GAME_HEIGHT = 600;
+export const GAME_BASE_WIDTH = 800;
+export const GAME_BASE_HEIGHT = 600;
+export const GAME_VIEW_SCALE = 0.8; // Tek kontrol noktası: >1 daha büyük görünüm, <1 daha küçük görünüm
+export const GAME_WIDTH = Math.round(GAME_BASE_WIDTH / GAME_VIEW_SCALE);
+export const GAME_HEIGHT = Math.round(GAME_BASE_HEIGHT / GAME_VIEW_SCALE);
 export const GAME_BG_COLOR = 0x87ceeb; // açık mavi, placeholder
 
 // -- Fizik (Matter.js) --
@@ -80,6 +83,7 @@ export const PANCAKE_SPAWN_Y = PAN_REST_Y - 30;
 
 // -- Flip Detection --
 export const FLIP_FULL_ROTATION = Math.PI * 2; // 360° = 1 flip
+export const FLIP_SCORE_ROTATION = Math.PI; // 180° = +1 puan
 
 // -- Fail State --
 export const FAIL_MARGIN_X = 100; // ekran kenarından bu kadar dışarı çıkarsa fail
