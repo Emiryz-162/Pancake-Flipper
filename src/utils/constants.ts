@@ -111,7 +111,7 @@ export const POINT_SFX_VOLUME = 0.55;
 
 // -- Settings Modal --
 export const SETTINGS_SAFE_TOP_DESKTOP = 45;
-export const SETTINGS_SAFE_TOP_MOBILE = 13;
+export const SETTINGS_SAFE_TOP_MOBILE = 16;
 export const SETTINGS_BUTTON_SIZE = 44;
 export const SETTINGS_BUTTON_RADIUS = 28;
 export const SETTINGS_BUTTON_MARGIN_RIGHT = 16;
@@ -140,10 +140,11 @@ export const MENU_PANCAKE_SPIN_VY_MIN = 0.22;
 export const MENU_PANCAKE_SPIN_VY_MAX = 0.7;
 export const MENU_PANCAKE_NODE_VX_JITTER = 0.14;
 export const MENU_PANCAKE_NODE_VY_JITTER = 0.12;
-export const MENU_PANCAKE_RANDOM_FORCE_CHANCE = 0.08;
 export const MENU_PANCAKE_RANDOM_FORCE_PUSH_X = 0.000035;
 export const MENU_PANCAKE_RANDOM_FORCE_PUSH_Y = 0.000045;
 export const MENU_PANCAKE_RANDOM_FORCE_TORQUE_Y = 0.00012;
+export const MENU_PANCAKE_MOTION_FREQ_MIN = 0.9;
+export const MENU_PANCAKE_MOTION_FREQ_MAX = 2.2;
 
 // -- Tutorial UI --
 export const TUTORIAL_BUTTON_WIDTH = 190;

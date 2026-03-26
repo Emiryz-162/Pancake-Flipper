@@ -46,10 +46,11 @@ import {
   MENU_PANCAKE_SPIN_VY_MAX,
   MENU_PANCAKE_NODE_VX_JITTER,
   MENU_PANCAKE_NODE_VY_JITTER,
-  MENU_PANCAKE_RANDOM_FORCE_CHANCE,
   MENU_PANCAKE_RANDOM_FORCE_PUSH_X,
   MENU_PANCAKE_RANDOM_FORCE_PUSH_Y,
   MENU_PANCAKE_RANDOM_FORCE_TORQUE_Y,
+  MENU_PANCAKE_MOTION_FREQ_MIN,
+  MENU_PANCAKE_MOTION_FREQ_MAX,
   TUTORIAL_BUTTON_WIDTH,
   TUTORIAL_BUTTON_HEIGHT,
   TUTORIAL_BUTTON_Y,
@@ -84,6 +85,18 @@ type SettingRowUI = {
 
 type TutorialStep = 'none' | 'spawn_prompt' | 'wait_pan_touch' | 'wait_flip' | 'completed';
 
+type MenuPancakeMotion = {
+  forceX: number;
+  forceY: number;
+  torqueY: number;
+  phaseX: number;
+  phaseY: number;
+  phaseTorque: number;
+  freqX: number;
+  freqY: number;
+  freqTorque: number;
+};
+
 export class GameScene extends Phaser.Scene {
   private static readonly SETTINGS_STORAGE_KEY = 'pancake.settings.v1';
 
@@ -98,9 +111,9 @@ export class GameScene extends Phaser.Scene {
   private bestContainer!: Phaser.GameObjects.Container;
   private bestText!: Phaser.GameObjects.Text;
   private score = 0;
-  private bestScore = 0;
   private previousPancakeAngle?: number;
   private flipProgress = 0;
+  private hasSubmittedScoreForCurrentPancake = false;
 
   private settings: SettingsState = { music: true, fx: true, haptics: true };
   private settingsButton!: Phaser.GameObjects.Container;
@@ -116,6 +129,7 @@ export class GameScene extends Phaser.Scene {
   private menuOverlay?: Phaser.GameObjects.Rectangle;
   private menuContainer?: Phaser.GameObjects.Container;
   private menuPancakes: Pancake[] = [];
+  private menuPancakeMotions = new Map<Pancake, MenuPancakeMotion>();
   private menuPancakeSpawnTimer?: Phaser.Time.TimerEvent;
   private tutorialStep: TutorialStep = 'none';
   private tutorialBackdrop!: Phaser.GameObjects.Rectangle;
@@ -226,6 +240,7 @@ export class GameScene extends Phaser.Scene {
     this.refreshScoreUI();
     this.previousPancakeAngle = this.pancake.getOrientationAngle();
     this.flipProgress = 0;
+    this.hasSubmittedScoreForCurrentPancake = false;
 
     if (this.gameState === 'tutorial' && this.tutorialStep === 'spawn_prompt') {
       this.tutorialStep = 'wait_pan_touch';
@@ -276,6 +291,10 @@ export class GameScene extends Phaser.Scene {
     this.pancake.update();
 
     if (this.pancake.isOutOfBounds(GAME_WIDTH, GAME_HEIGHT, PANCAKE_DESPAWN_MARGIN)) {
+      if (this.gameState === 'game' && !this.hasSubmittedScoreForCurrentPancake) {
+        this.submitFinalScore(this.score);
+        this.hasSubmittedScoreForCurrentPancake = true;
+      }
       this.pancake.destroy();
       this.pancake = undefined;
       this.previousPancakeAngle = undefined;
@@ -313,7 +332,7 @@ export class GameScene extends Phaser.Scene {
     bestBg.lineStyle(3, 0xffe082, 1);
     bestBg.strokeRoundedRect(-54, -18, 108, 36, 18);
 
-    this.bestText = this.add.text(0, 0, 'BEST 0', {
+    this.bestText = this.add.text(0, 0, 'FLIP +1', {
       fontFamily: UI_FONT_FAMILY,
       fontStyle: UI_FONT_STYLE,
       fontSize: '18px',
@@ -332,7 +351,7 @@ export class GameScene extends Phaser.Scene {
       this.scoreText.setText(this.score.toString());
     }
     if (this.bestText) {
-      this.bestText.setText(`BEST ${this.bestScore}`);
+      this.bestText.setText('FLIP +1');
     }
   }
 
@@ -366,9 +385,6 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.score += gained;
-    if (this.score > this.bestScore) {
-      this.bestScore = this.score;
-    }
     this.refreshScoreUI();
 
     if (this.gameState === 'tutorial' && this.tutorialStep === 'wait_flip') {
@@ -689,6 +705,9 @@ export class GameScene extends Phaser.Scene {
 
     if (this.menuPancakes.length >= MENU_PANCAKE_MAX_ACTIVE) {
       const oldestPancake = this.menuPancakes.shift();
+      if (oldestPancake) {
+        this.menuPancakeMotions.delete(oldestPancake);
+      }
       oldestPancake?.destroy();
     }
 
@@ -701,6 +720,7 @@ export class GameScene extends Phaser.Scene {
     const pancake = new Pancake(this, spawnX, spawnY);
     pancake.setVisualDepth(MENU_PANCAKE_DEPTH);
     this.setMenuPancakeInitialVelocity(pancake);
+    this.menuPancakeMotions.set(pancake, this.createMenuPancakeMotionProfile());
     this.menuPancakes.push(pancake);
   }
 
@@ -713,7 +733,7 @@ export class GameScene extends Phaser.Scene {
     };
     const baseVX = Phaser.Math.FloatBetween(MENU_PANCAKE_BASE_VX_MIN, MENU_PANCAKE_BASE_VX_MAX);
     const baseVY = Phaser.Math.FloatBetween(MENU_PANCAKE_BASE_VY_MIN, MENU_PANCAKE_BASE_VY_MAX);
-    const spinSign = Math.random() < 0.5 ? -1 : 1;
+    const spinSign = Phaser.Math.Between(0, 1) === 0 ? -1 : 1;
     const spinVX = spinSign * Phaser.Math.FloatBetween(MENU_PANCAKE_SPIN_VX_MIN, MENU_PANCAKE_SPIN_VX_MAX);
     const spinVY = spinSign * Phaser.Math.FloatBetween(MENU_PANCAKE_SPIN_VY_MIN, MENU_PANCAKE_SPIN_VY_MAX);
     const nodeCount = pancake.nodes.length;
@@ -733,18 +753,37 @@ export class GameScene extends Phaser.Scene {
     for (let i = this.menuPancakes.length - 1; i >= 0; i--) {
       const menuPancake = this.menuPancakes[i];
 
-      this.applyMenuPancakeRandomForce(menuPancake);
+      this.applyMenuPancakeMotion(menuPancake);
       menuPancake.update();
 
       if (menuPancake.isOutOfBounds(GAME_WIDTH, GAME_HEIGHT, MENU_PANCAKE_DESPAWN_MARGIN)) {
+        this.menuPancakeMotions.delete(menuPancake);
         menuPancake.destroy();
         this.menuPancakes.splice(i, 1);
       }
     }
   }
 
-  private applyMenuPancakeRandomForce(menuPancake: Pancake): void {
-    if (Math.random() > MENU_PANCAKE_RANDOM_FORCE_CHANCE || menuPancake.nodes.length < 2) {
+  private createMenuPancakeMotionProfile(): MenuPancakeMotion {
+    return {
+      forceX: Phaser.Math.FloatBetween(-MENU_PANCAKE_RANDOM_FORCE_PUSH_X, MENU_PANCAKE_RANDOM_FORCE_PUSH_X),
+      forceY: Phaser.Math.FloatBetween(-MENU_PANCAKE_RANDOM_FORCE_PUSH_Y, MENU_PANCAKE_RANDOM_FORCE_PUSH_Y),
+      torqueY: Phaser.Math.FloatBetween(-MENU_PANCAKE_RANDOM_FORCE_TORQUE_Y, MENU_PANCAKE_RANDOM_FORCE_TORQUE_Y),
+      phaseX: Phaser.Math.FloatBetween(0, Math.PI * 2),
+      phaseY: Phaser.Math.FloatBetween(0, Math.PI * 2),
+      phaseTorque: Phaser.Math.FloatBetween(0, Math.PI * 2),
+      freqX: Phaser.Math.FloatBetween(MENU_PANCAKE_MOTION_FREQ_MIN, MENU_PANCAKE_MOTION_FREQ_MAX),
+      freqY: Phaser.Math.FloatBetween(MENU_PANCAKE_MOTION_FREQ_MIN, MENU_PANCAKE_MOTION_FREQ_MAX),
+      freqTorque: Phaser.Math.FloatBetween(MENU_PANCAKE_MOTION_FREQ_MIN, MENU_PANCAKE_MOTION_FREQ_MAX),
+    };
+  }
+
+  private applyMenuPancakeMotion(menuPancake: Pancake): void {
+    if (menuPancake.nodes.length < 2) {
+      return;
+    }
+    const motion = this.menuPancakeMotions.get(menuPancake);
+    if (!motion) {
       return;
     }
 
@@ -756,8 +795,9 @@ export class GameScene extends Phaser.Scene {
       ) => void;
     };
 
-    const pushX = Phaser.Math.FloatBetween(-MENU_PANCAKE_RANDOM_FORCE_PUSH_X, MENU_PANCAKE_RANDOM_FORCE_PUSH_X);
-    const pushY = Phaser.Math.FloatBetween(-MENU_PANCAKE_RANDOM_FORCE_PUSH_Y, MENU_PANCAKE_RANDOM_FORCE_PUSH_Y);
+    const time = this.time.now * 0.001;
+    const pushX = Math.sin(time * motion.freqX + motion.phaseX) * motion.forceX;
+    const pushY = Math.cos(time * motion.freqY + motion.phaseY) * motion.forceY;
 
     for (const node of menuPancake.nodes) {
       bodyApi.applyForce(node, node.position, { x: pushX, y: pushY });
@@ -765,7 +805,7 @@ export class GameScene extends Phaser.Scene {
 
     const first = menuPancake.nodes[0];
     const last = menuPancake.nodes[menuPancake.nodes.length - 1];
-    const torqueY = Phaser.Math.FloatBetween(-MENU_PANCAKE_RANDOM_FORCE_TORQUE_Y, MENU_PANCAKE_RANDOM_FORCE_TORQUE_Y);
+    const torqueY = Math.sin(time * motion.freqTorque + motion.phaseTorque) * motion.torqueY;
     bodyApi.applyForce(first, first.position, { x: 0, y: -torqueY });
     bodyApi.applyForce(last, last.position, { x: 0, y: torqueY });
   }
@@ -778,6 +818,7 @@ export class GameScene extends Phaser.Scene {
       menuPancake.destroy();
     }
     this.menuPancakes.length = 0;
+    this.menuPancakeMotions.clear();
   }
 
   private createBackMenuButton(): void {
@@ -823,10 +864,12 @@ export class GameScene extends Phaser.Scene {
 
   private layoutBackMenuButton(): void {
     const view = this.scale.getViewPort();
-    const safeTop = this.isMobile ? SETTINGS_SAFE_TOP_MOBILE : SETTINGS_SAFE_TOP_DESKTOP;
+    const safeTopPx = this.isMobile ? SETTINGS_SAFE_TOP_MOBILE : SETTINGS_SAFE_TOP_DESKTOP;
+    const safeTopWorld = this.getSafeTopWorld(safeTopPx);
+    const y = view.y + safeTopWorld + BACK_MENU_BUTTON_RADIUS;
     this.backMenuButton.setPosition(
       view.x + BACK_MENU_BUTTON_MARGIN_LEFT + BACK_MENU_BUTTON_RADIUS,
-      view.y + safeTop + BACK_MENU_BUTTON_RADIUS
+      y
     );
   }
 
@@ -1344,15 +1387,17 @@ export class GameScene extends Phaser.Scene {
 
   private layoutSettingsUI(): void {
     const view = this.scale.getViewPort();
-    const safeTop = this.isMobile ? SETTINGS_SAFE_TOP_MOBILE : SETTINGS_SAFE_TOP_DESKTOP;
+    const safeTopPx = this.isMobile ? SETTINGS_SAFE_TOP_MOBILE : SETTINGS_SAFE_TOP_DESKTOP;
+    const safeTopWorld = this.getSafeTopWorld(safeTopPx);
     const viewX = view.x;
     const viewY = view.y;
     const viewWidth = view.width;
     const viewHeight = view.height;
+    const settingsY = viewY + safeTopWorld + SETTINGS_BUTTON_RADIUS;
 
     this.settingsButton.setPosition(
       viewX + viewWidth - SETTINGS_BUTTON_MARGIN_RIGHT - SETTINGS_BUTTON_RADIUS,
-      viewY + safeTop + SETTINGS_BUTTON_RADIUS
+      settingsY
     );
     this.settingsBackdrop.setPosition(viewX, viewY);
     this.settingsBackdrop.setSize(viewWidth, viewHeight);
@@ -1366,6 +1411,14 @@ export class GameScene extends Phaser.Scene {
     this.tutorialBackdrop.setSize(view.width, view.height);
     this.tutorialBackdrop.setDisplaySize(view.width, view.height);
     this.tutorialPopup.setPosition(view.x + view.width / 2, view.y + view.height / 2);
+  }
+
+  private getSafeTopWorld(safeTopPx: number): number {
+    const scaleY = this.scale.displayScale?.y ?? 1;
+    if (!Number.isFinite(scaleY) || scaleY <= 0) {
+      return safeTopPx;
+    }
+    return safeTopPx / scaleY;
   }
 
   private loadSettings(): SettingsState {
@@ -1388,6 +1441,24 @@ export class GameScene extends Phaser.Scene {
 
   private saveSettings(): void {
     window.localStorage.setItem(GameScene.SETTINGS_STORAGE_KEY, JSON.stringify(this.settings));
+  }
+
+  private submitFinalScore(score: number): void {
+    const appWindow = window as Window & {
+      submitScore?: (value: number) => void;
+    };
+
+    if (typeof appWindow.submitScore === 'function') {
+      appWindow.submitScore(score);
+      return;
+    }
+
+    const parentWindow = window.parent as Window & {
+      submitScore?: (value: number) => void;
+    };
+    if (parentWindow && parentWindow !== window && typeof parentWindow.submitScore === 'function') {
+      parentWindow.submitScore(score);
+    }
   }
 
   private triggerHaptic(type: HapticType): void {
