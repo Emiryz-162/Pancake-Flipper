@@ -7,6 +7,7 @@ import {
   GAME_HEIGHT,
   PANCAKE_RESPAWN_OFFSET_Y,
   PANCAKE_DESPAWN_MARGIN,
+  PANCAKE_PENETRATION_PASSES,
 } from '../utils/constants';
 
 export class GameScene extends Phaser.Scene {
@@ -61,6 +62,9 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    for (let i = 0; i < PANCAKE_PENETRATION_PASSES; i++) {
+      this.pancake.resolvePenetrationAgainst(this.pan.body);
+    }
     this.pancake.update();
 
     if (this.pancake.isOutOfBounds(GAME_WIDTH, GAME_HEIGHT, PANCAKE_DESPAWN_MARGIN)) {

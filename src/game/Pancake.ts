@@ -15,6 +15,13 @@ import {
   PANCAKE_GUIDE_MAX_DISTANCE,
   PANCAKE_GUIDE_DISABLE_ABOVE,
   PANCAKE_VISUAL_RADIUS_PAD,
+  PANCAKE_PENETRATION_EPSILON,
+  PANCAKE_PENETRATION_BIAS,
+  PANCAKE_PENETRATION_VELOCITY_DAMP,
+  PANCAKE_PENETRATION_X_PADDING,
+  PANCAKE_PENETRATION_PREV_SIDE_EPSILON,
+  PAN_WIDTH,
+  PAN_HEIGHT,
   PANCAKE_COLOR,
   PANCAKE_SPAWN_X,
   PANCAKE_SPAWN_Y,
@@ -37,12 +44,22 @@ export class Pancake {
   nodes: MatterJS.BodyType[] = [];
   private constraints: MatterJS.ConstraintType[] = [];
   private graphics: Phaser.GameObjects.Graphics;
+  private previousPositions: { x: number; y: number }[] = [];
+  private previousPanState?: { x: number; y: number; angle: number };
 
   private bodyApi: {
     applyForce: (
       body: MatterJS.BodyType,
       position: { x: number; y: number },
       force: { x: number; y: number }
+    ) => void;
+    setPosition: (
+      body: MatterJS.BodyType,
+      position: { x: number; y: number }
+    ) => void;
+    setVelocity: (
+      body: MatterJS.BodyType,
+      velocity: { x: number; y: number }
     ) => void;
   };
 
@@ -55,9 +72,18 @@ export class Pancake {
         position: { x: number; y: number },
         force: { x: number; y: number }
       ) => void;
+      setPosition: (
+        body: MatterJS.BodyType,
+        position: { x: number; y: number }
+      ) => void;
+      setVelocity: (
+        body: MatterJS.BodyType,
+        velocity: { x: number; y: number }
+      ) => void;
     };
     this.createNodes(spawnX, spawnY);
     this.createConstraints();
+    this.previousPositions = this.nodes.map((n) => ({ x: n.position.x, y: n.position.y }));
   }
 
   private createNodes(spawnX: number, spawnY: number): void {
@@ -157,6 +183,131 @@ export class Pancake {
 
   update(): void {
     this.drawPill();
+  }
+
+  resolvePenetrationAgainst(panBody: MatterJS.BodyType): void {
+    const hw = PAN_WIDTH / 2;
+    const hh = PAN_HEIGHT / 2;
+    const separation = PANCAKE_PENETRATION_EPSILON * PANCAKE_PENETRATION_BIAS;
+    const xLimit = hw + PANCAKE_NODE_RADIUS * 0.8 + PANCAKE_PENETRATION_X_PADDING;
+
+    const currentPan = {
+      x: panBody.position.x,
+      y: panBody.position.y,
+      angle: panBody.angle,
+    };
+    const previousPan = this.previousPanState ?? currentPan;
+
+    const currCos = Math.cos(currentPan.angle);
+    const currSin = Math.sin(currentPan.angle);
+    const prevCos = Math.cos(previousPan.angle);
+    const prevSin = Math.sin(previousPan.angle);
+
+    const toLocal = (
+      x: number,
+      y: number,
+      panX: number,
+      panY: number,
+      cos: number,
+      sin: number
+    ): { x: number; y: number } => {
+      const dx = x - panX;
+      const dy = y - panY;
+      return {
+        x: dx * cos + dy * sin,
+        y: -dx * sin + dy * cos,
+      };
+    };
+
+    const toWorld = (x: number, y: number): { x: number; y: number } => ({
+      x: currentPan.x + x * currCos - y * currSin,
+      y: currentPan.y + x * currSin + y * currCos,
+    });
+
+    for (let i = 0; i < this.nodes.length; i++) {
+      const node = this.nodes[i];
+      const prev = this.previousPositions[i] ?? { x: node.position.x, y: node.position.y };
+
+      const prevLocal = toLocal(prev.x, prev.y, previousPan.x, previousPan.y, prevCos, prevSin);
+      const currLocal = toLocal(node.position.x, node.position.y, currentPan.x, currentPan.y, currCos, currSin);
+
+      const projectOut = (
+        targetLocalX: number,
+        targetLocalY: number,
+        normalLocalX: number,
+        normalLocalY: number
+      ): void => {
+        const world = toWorld(targetLocalX, targetLocalY);
+        this.bodyApi.setPosition(node, world);
+
+        const normalWorldX = normalLocalX * currCos - normalLocalY * currSin;
+        const normalWorldY = normalLocalX * currSin + normalLocalY * currCos;
+        const vn = node.velocity.x * normalWorldX + node.velocity.y * normalWorldY;
+        if (vn < 0) {
+          this.bodyApi.setVelocity(node, {
+            x: node.velocity.x - normalWorldX * vn * (1 - PANCAKE_PENETRATION_VELOCITY_DAMP),
+            y: node.velocity.y - normalWorldY * vn * (1 - PANCAKE_PENETRATION_VELOCITY_DAMP),
+          });
+        }
+      };
+
+      const crossedYSlab =
+        ((prevLocal.y < -hh && currLocal.y > hh) || (prevLocal.y > hh && currLocal.y < -hh)) &&
+        Math.abs(prevLocal.x) <= xLimit &&
+        Math.abs(currLocal.x) <= xLimit;
+
+      let corrected = false;
+
+      if (crossedYSlab) {
+        const keepAbove = prevLocal.y < 0;
+        const targetY = (keepAbove ? -1 : 1) * (hh + separation);
+        const targetX = Math.max(-xLimit, Math.min(xLimit, currLocal.x));
+        projectOut(targetX, targetY, 0, keepAbove ? -1 : 1);
+        corrected = true;
+      }
+
+      if (!corrected && Math.abs(currLocal.x) < hw && Math.abs(currLocal.y) < hh) {
+        let targetLocalX = currLocal.x;
+        let targetLocalY = currLocal.y;
+        let normalLocalX = 0;
+        let normalLocalY = 0;
+
+        const wasAbove = prevLocal.y <= -hh + PANCAKE_PENETRATION_PREV_SIDE_EPSILON;
+        const wasBelow = prevLocal.y >= hh - PANCAKE_PENETRATION_PREV_SIDE_EPSILON;
+        const wasLeft = prevLocal.x <= -hw + PANCAKE_PENETRATION_PREV_SIDE_EPSILON;
+        const wasRight = prevLocal.x >= hw - PANCAKE_PENETRATION_PREV_SIDE_EPSILON;
+
+        if (wasAbove) {
+          normalLocalY = -1;
+          targetLocalY = -(hh + separation);
+        } else if (wasBelow) {
+          normalLocalY = 1;
+          targetLocalY = hh + separation;
+        } else if (wasLeft) {
+          normalLocalX = -1;
+          targetLocalX = -(hw + separation);
+        } else if (wasRight) {
+          normalLocalX = 1;
+          targetLocalX = hw + separation;
+        } else {
+          const penX = hw - Math.abs(currLocal.x);
+          const penY = hh - Math.abs(currLocal.y);
+          if (penY <= penX) {
+            normalLocalY = currLocal.y >= 0 ? 1 : -1;
+            targetLocalY = normalLocalY * (hh + separation);
+          } else {
+            normalLocalX = currLocal.x >= 0 ? 1 : -1;
+            targetLocalX = normalLocalX * (hw + separation);
+          }
+        }
+
+        projectOut(targetLocalX, targetLocalY, normalLocalX, normalLocalY);
+      }
+
+      this.previousPositions[i] = { x: node.position.x, y: node.position.y };
+    }
+
+    this.previousPanState = currentPan;
   }
 
   isOutOfBounds(width: number, height: number, margin: number): boolean {
