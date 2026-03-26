@@ -8,7 +8,7 @@ export const GAME_BASE_HEIGHT = 600;
 export const GAME_VIEW_SCALE = 0.8; // Tek kontrol noktası: >1 daha büyük görünüm, <1 daha küçük görünüm
 export const GAME_WIDTH = Math.round(GAME_BASE_WIDTH / GAME_VIEW_SCALE);
 export const GAME_HEIGHT = Math.round(GAME_BASE_HEIGHT / GAME_VIEW_SCALE);
-export const GAME_BG_COLOR = 0x87ceeb; // açık mavi, placeholder
+export const GAME_BG_COLOR = 0xffffff; // beyaz
 
 // -- Fizik (Matter.js) --
 export const GRAVITY_Y = 0.66;

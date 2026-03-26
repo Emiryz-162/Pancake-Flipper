@@ -3,6 +3,7 @@ import { InputManager } from '../game/InputManager';
 import { Pan } from '../game/Pan';
 import { Pancake } from '../game/Pancake';
 import {
+  GAME_BG_COLOR,
   GAME_WIDTH,
   GAME_HEIGHT,
   PANCAKE_RESPAWN_OFFSET_Y,
@@ -65,6 +66,11 @@ export class GameScene extends Phaser.Scene {
 
   private backgroundMusic?: Phaser.Sound.BaseSound;
 
+  // -- Menu state --
+  private gameState: 'menu' | 'game' = 'menu';
+  private menuOverlay?: Phaser.GameObjects.Rectangle;
+  private menuContainer?: Phaser.GameObjects.Container;
+
   constructor() {
     super({ key: 'GameScene' });
   }
@@ -79,8 +85,10 @@ export class GameScene extends Phaser.Scene {
     this.settings = this.loadSettings();
 
     this.inputManager = new InputManager(this);
+    this.inputManager.setEnabled(false);
     this.pan = new Pan(this);
     this.createScoreUI();
+    this.createMenuUI();
     this.createSettingsUI();
     this.createMusic();
 
@@ -97,6 +105,9 @@ export class GameScene extends Phaser.Scene {
         this.pancake.destroy();
         this.pancake = undefined;
       }
+
+      this.menuOverlay?.destroy();
+      this.menuContainer?.destroy();
 
       this.scoreText.destroy();
       this.bestText.destroy();
@@ -115,6 +126,10 @@ export class GameScene extends Phaser.Scene {
   private handlePointerDown(): void {
     // Browser audio lock'u ilk kullanıcı etkileşiminde açılır.
     this.applyMusicSetting();
+
+    if (this.gameState !== 'game') {
+      return;
+    }
 
     if (this.isSettingsOpen) {
       return;
@@ -135,6 +150,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handlePreUpdate(): void {
+    if (this.gameState !== 'game') {
+      return;
+    }
+
     this.inputManager.update();
     this.pan.update(this.inputManager.isHolding);
 
@@ -174,8 +193,7 @@ export class GameScene extends Phaser.Scene {
       stroke: '#000000',
       strokeThickness: 5,
     });
-    this.scoreText.setOrigin(0.5, 0.5);
-    this.scoreText.setDepth(1000);
+    this.scoreText.setOrigin(0.5, 0.5).setDepth(1000).setAlpha(0).setY(-80);
 
     this.bestText = this.add.text(SCORE_TEXT_X, SCORE_TEXT_Y + 42, 'Best: 0', {
       fontFamily: 'Arial',
@@ -184,8 +202,7 @@ export class GameScene extends Phaser.Scene {
       stroke: '#000000',
       strokeThickness: 4,
     });
-    this.bestText.setOrigin(0.5, 0.5);
-    this.bestText.setDepth(1000);
+    this.bestText.setOrigin(0.5, 0.5).setDepth(1000).setAlpha(0).setY(-38);
 
     this.refreshScoreUI();
   }
@@ -292,6 +309,181 @@ export class GameScene extends Phaser.Scene {
     if (!this.backgroundMusic.isPlaying) {
       this.backgroundMusic.play();
     }
+  }
+
+  private createMenuUI(): void {
+    const view = this.scale.getViewPort();
+    const cx = view.x + view.width / 2;
+    const cy = view.y + view.height / 2;
+
+    this.menuOverlay = this.add
+      .rectangle(view.x, view.y, view.width, view.height, GAME_BG_COLOR, 1)
+      .setOrigin(0, 0)
+      .setDepth(1500)
+      .setInteractive();
+
+    this.menuContainer = this.add.container(cx, cy).setDepth(1501);
+
+    // Title text with juice
+    const titleText = this.add.text(0, -120, 'PANCAKE', {
+      fontFamily: 'Arial Black, Impact, sans-serif',
+      fontSize: '84px',
+      color: '#ffcd00',
+      stroke: '#cf5e00',
+      strokeThickness: 12,
+    }).setOrigin(0.5);
+    
+    // Title shadow
+    titleText.setShadow(0, 8, '#703300', 0, false, true);
+
+    // Floating title animation
+    this.tweens.add({
+      targets: titleText,
+      y: -135,
+      duration: 1500,
+      ease: 'Sine.easeInOut',
+      yoyo: true,
+      repeat: -1,
+    });
+
+    // Play Button Group inside container
+    const playBtnContainer = this.add.container(0, 50);
+
+    const btnWidth = 240;
+    const btnHeight = 80;
+    
+    // Bottom shadow lip for 3d effect
+    const playBtnShadow = this.add.graphics();
+    playBtnShadow.fillStyle(0xc25100, 1);
+    playBtnShadow.fillRoundedRect(-btnWidth/2, -btnHeight/2 + 8, btnWidth, btnHeight, 40);
+
+    const playBtnBg = this.add.graphics();
+    playBtnBg.fillStyle(0xff6a00, 1);
+    playBtnBg.fillRoundedRect(-btnWidth/2, -btnHeight/2, btnWidth, btnHeight, 40);
+    playBtnBg.lineStyle(6, 0xffffff, 1);
+    playBtnBg.strokeRoundedRect(-btnWidth/2, -btnHeight/2, btnWidth, btnHeight, 40);
+
+    const playText = this.add.text(0, 0, '▶ PLAY', {
+      fontFamily: 'Arial Black, sans-serif',
+      fontSize: '36px',
+      color: '#ffffff',
+      stroke: '#c25100',
+      strokeThickness: 5,
+    }).setOrigin(0.5, 0.5);
+
+    const playBtnHit = this.add
+      .rectangle(0, 0, btnWidth, btnHeight, 0xffffff, 0.001)
+      .setOrigin(0.5, 0.5)
+      .setInteractive({ useHandCursor: true });
+
+    playBtnContainer.add([playBtnShadow, playBtnBg, playText, playBtnHit]);
+    playBtnContainer.setSize(btnWidth, btnHeight);
+
+    // Breathing pulse animation for play button
+    const pulseTween = this.tweens.add({
+      targets: playBtnContainer,
+      scaleX: 1.05,
+      scaleY: 1.05,
+      duration: 800,
+      ease: 'Sine.easeInOut',
+      yoyo: true,
+      repeat: -1,
+    });
+
+    // Interactions
+    playBtnHit.on('pointerover', () => {
+      pulseTween.pause();
+      this.tweens.add({
+        targets: playBtnContainer,
+        scaleX: 1.1,
+        scaleY: 1.1,
+        duration: 150,
+      });
+      playBtnBg.clear();
+      playBtnBg.fillStyle(0xff8c42, 1); // Brighter hover color
+      playBtnBg.fillRoundedRect(-btnWidth/2, -btnHeight/2, btnWidth, btnHeight, 40);
+      playBtnBg.lineStyle(6, 0xffffff, 1);
+      playBtnBg.strokeRoundedRect(-btnWidth/2, -btnHeight/2, btnWidth, btnHeight, 40);
+    });
+
+    playBtnHit.on('pointerout', () => {
+      this.tweens.add({
+        targets: playBtnContainer,
+        scaleX: 1,
+        scaleY: 1,
+        duration: 150,
+        onComplete: () => pulseTween.resume()
+      });
+      playBtnBg.clear();
+      playBtnBg.fillStyle(0xff6a00, 1);
+      playBtnBg.fillRoundedRect(-btnWidth/2, -btnHeight/2, btnWidth, btnHeight, 40);
+      playBtnBg.lineStyle(6, 0xffffff, 1);
+      playBtnBg.strokeRoundedRect(-btnWidth/2, -btnHeight/2, btnWidth, btnHeight, 40);
+    });
+
+    playBtnHit.on(
+      'pointerdown',
+      (
+        _p: Phaser.Input.Pointer,
+        _x: number,
+        _y: number,
+        event: Phaser.Types.Input.EventData
+      ) => {
+        event.stopPropagation();
+        this.triggerHaptic('medium');
+        
+        // Push in animation
+        this.tweens.add({
+          targets: playBtnContainer,
+          scaleX: 0.95,
+          scaleY: 0.95,
+          y: playBtnContainer.y + 6,
+          duration: 100,
+          yoyo: true,
+          onComplete: () => this.startGame()
+        });
+      }
+    );
+
+    this.menuContainer.add([titleText, playBtnContainer]);
+  }
+
+  private startGame(): void {
+    if (this.gameState !== 'menu') return;
+    this.gameState = 'game';
+    this.inputManager.setEnabled(true);
+
+    // Fade out menu elements
+    this.tweens.add({
+      targets: [this.menuOverlay, this.menuContainer],
+      alpha: 0,
+      duration: 320,
+      ease: 'Power2.In',
+      onComplete: () => {
+        this.menuOverlay?.destroy();
+        this.menuContainer?.destroy();
+        this.menuOverlay = undefined;
+        this.menuContainer = undefined;
+      },
+    });
+
+    // Score UI enters
+    this.tweens.add({
+      targets: this.scoreText,
+      y: SCORE_TEXT_Y,
+      alpha: 1,
+      duration: 500,
+      ease: 'Back.Out',
+      delay: 180,
+    });
+    this.tweens.add({
+      targets: this.bestText,
+      y: SCORE_TEXT_Y + 42,
+      alpha: 1,
+      duration: 500,
+      ease: 'Back.Out',
+      delay: 260,
+    });
   }
 
   private createSettingsUI(): void {
