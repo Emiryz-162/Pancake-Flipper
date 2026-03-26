@@ -37,8 +37,9 @@ type HapticType = 'light' | 'medium' | 'heavy' | 'success' | 'error';
 
 type SettingRowUI = {
   key: keyof SettingsState;
-  toggleBackground: Phaser.GameObjects.Rectangle;
-  toggleText: Phaser.GameObjects.Text;
+  toggleBg: Phaser.GameObjects.Graphics;
+  toggleHandle: Phaser.GameObjects.Graphics;
+  baseY: number;
 };
 
 export class GameScene extends Phaser.Scene {
@@ -50,7 +51,9 @@ export class GameScene extends Phaser.Scene {
   private pan!: Pan;
   private pancake?: Pancake;
 
+  private scoreContainer!: Phaser.GameObjects.Container;
   private scoreText!: Phaser.GameObjects.Text;
+  private bestContainer!: Phaser.GameObjects.Container;
   private bestText!: Phaser.GameObjects.Text;
   private score = 0;
   private bestScore = 0;
@@ -58,7 +61,7 @@ export class GameScene extends Phaser.Scene {
   private flipProgress = 0;
 
   private settings: SettingsState = { music: true, fx: true, haptics: true };
-  private settingsButton!: Phaser.GameObjects.Text;
+  private settingsButton!: Phaser.GameObjects.Container;
   private settingsBackdrop!: Phaser.GameObjects.Rectangle;
   private settingsPanel!: Phaser.GameObjects.Container;
   private settingRows: SettingRowUI[] = [];
@@ -109,8 +112,8 @@ export class GameScene extends Phaser.Scene {
       this.menuOverlay?.destroy();
       this.menuContainer?.destroy();
 
-      this.scoreText.destroy();
-      this.bestText.destroy();
+      this.scoreContainer?.destroy();
+      this.bestContainer?.destroy();
       this.settingsButton.destroy();
       this.settingsBackdrop.destroy();
       this.settingsPanel.destroy();
@@ -186,30 +189,55 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createScoreUI(): void {
-    this.scoreText = this.add.text(SCORE_TEXT_X, SCORE_TEXT_Y, 'Score: 0', {
-      fontFamily: 'Arial',
-      fontSize: '38px',
-      color: '#ffffff',
-      stroke: '#000000',
-      strokeThickness: 5,
-    });
-    this.scoreText.setOrigin(0.5, 0.5).setDepth(1000).setAlpha(0).setY(-80);
+    // Current Score Container
+    this.scoreContainer = this.add.container(SCORE_TEXT_X, -80).setDepth(1000).setAlpha(0);
 
-    this.bestText = this.add.text(SCORE_TEXT_X, SCORE_TEXT_Y + 42, 'Best: 0', {
-      fontFamily: 'Arial',
-      fontSize: '28px',
+    const scoreBg = this.add.graphics();
+    scoreBg.fillStyle(0xfff3e0, 0.9);
+    scoreBg.fillRoundedRect(-65, -38, 130, 76, 30);
+    scoreBg.lineStyle(5, 0xffa000, 1);
+    scoreBg.strokeRoundedRect(-65, -38, 130, 76, 30);
+
+    this.scoreText = this.add.text(0, -2, '0', {
+      fontFamily: 'Arial Black, Impact, sans-serif',
+      fontSize: '52px',
+      color: '#ff8f00',
+      stroke: '#ffffff',
+      strokeThickness: 8,
+    }).setOrigin(0.5, 0.5);
+    this.scoreText.setShadow(0, 4, '#c56000', 0, false, true);
+
+    this.scoreContainer.add([scoreBg, this.scoreText]);
+
+    // Best Score Container
+    this.bestContainer = this.add.container(SCORE_TEXT_X, -38).setDepth(1000).setAlpha(0);
+
+    const bestBg = this.add.graphics();
+    bestBg.fillStyle(0xff8c00, 1);
+    bestBg.fillRoundedRect(-54, -18, 108, 36, 18);
+    bestBg.lineStyle(3, 0xffe082, 1);
+    bestBg.strokeRoundedRect(-54, -18, 108, 36, 18);
+
+    this.bestText = this.add.text(0, 0, 'BEST 0', {
+      fontFamily: 'Arial Black, sans-serif',
+      fontSize: '18px',
       color: '#ffffff',
-      stroke: '#000000',
-      strokeThickness: 4,
-    });
-    this.bestText.setOrigin(0.5, 0.5).setDepth(1000).setAlpha(0).setY(-38);
+      stroke: '#c56000',
+      strokeThickness: 3,
+    }).setOrigin(0.5, 0.5);
+
+    this.bestContainer.add([bestBg, this.bestText]);
 
     this.refreshScoreUI();
   }
 
   private refreshScoreUI(): void {
-    this.scoreText.setText(`Score: ${this.score}`);
-    this.bestText.setText(`Best: ${this.bestScore}`);
+    if (this.scoreText) {
+      this.scoreText.setText(this.score.toString());
+    }
+    if (this.bestText) {
+      this.bestText.setText(`BEST ${this.bestScore}`);
+    }
   }
 
   private updateFlipScore(): void {
@@ -247,6 +275,17 @@ export class GameScene extends Phaser.Scene {
     }
     this.refreshScoreUI();
 
+    if (this.scoreContainer) {
+      this.tweens.add({
+        targets: this.scoreContainer,
+        scaleX: 1.25,
+        scaleY: 1.25,
+        duration: 120,
+        yoyo: true,
+        ease: 'Quad.easeOut'
+      });
+    }
+
     const center = this.pancake.getCenter();
     for (let i = 0; i < gained; i++) {
       this.spawnPointPopup(center.x, center.y);
@@ -262,12 +301,13 @@ export class GameScene extends Phaser.Scene {
     const y = centerY + Phaser.Math.FloatBetween(-POINT_POPUP_RANDOM_Y, POINT_POPUP_RANDOM_Y);
 
     const popup = this.add.text(x, y, '+1', {
-      fontFamily: 'Arial',
+      fontFamily: 'Arial Black, Impact, sans-serif',
       fontSize: `${POINT_POPUP_FONT_SIZE}px`,
-      color: '#ffe066',
-      stroke: '#7a4d00',
-      strokeThickness: 5,
+      color: '#ffcd00',
+      stroke: '#c25100',
+      strokeThickness: 6,
     });
+    popup.setShadow(0, 4, '#703300', 0, false, true);
     popup.setOrigin(0.5, 0.5);
     popup.setDepth(POINT_POPUP_DEPTH);
 
@@ -469,104 +509,112 @@ export class GameScene extends Phaser.Scene {
 
     // Score UI enters
     this.tweens.add({
-      targets: this.scoreText,
+      targets: this.scoreContainer,
       y: SCORE_TEXT_Y,
       alpha: 1,
-      duration: 500,
+      duration: 600,
       ease: 'Back.Out',
       delay: 180,
     });
     this.tweens.add({
-      targets: this.bestText,
-      y: SCORE_TEXT_Y + 42,
+      targets: this.bestContainer,
+      y: SCORE_TEXT_Y + 65,
       alpha: 1,
-      duration: 500,
+      duration: 600,
       ease: 'Back.Out',
       delay: 260,
     });
   }
 
   private createSettingsUI(): void {
+    const view = this.scale.getViewPort();
     this.settingsBackdrop = this.add
-      .rectangle(0, 0, this.scale.width, this.scale.height, 0x000000, 0.45)
+      .rectangle(0, 0, view.width, view.height, 0x000000, 0.55)
       .setOrigin(0, 0)
       .setDepth(SETTINGS_UI_DEPTH)
       .setVisible(false)
       .setInteractive();
-    this.settingsBackdrop.on(
-      'pointerdown',
-      (
-        _p: Phaser.Input.Pointer,
-        _x: number,
-        _y: number,
-        event: Phaser.Types.Input.EventData
-      ) => {
-        event.stopPropagation();
-        this.closeSettingsModal();
-      }
-    );
 
-    const panelBg = this.add
-      .rectangle(0, 0, SETTINGS_MODAL_WIDTH, SETTINGS_MODAL_HEIGHT, 0x1b2330, 0.97)
-      .setStrokeStyle(2, 0xffffff, 0.25)
-      .setInteractive();
-    panelBg.on(
-      'pointerdown',
-      (
-        _p: Phaser.Input.Pointer,
-        _x: number,
-        _y: number,
-        event: Phaser.Types.Input.EventData
-      ) => {
-        event.stopPropagation();
-      }
-    );
-
-    const title = this.add.text(0, -86, 'SETTINGS', {
-      fontFamily: 'Arial',
-      fontSize: '28px',
-      color: '#ffffff',
-      stroke: '#000000',
-      strokeThickness: 4,
+    this.settingsBackdrop.on('pointerdown', (_p: any,  _x: any,  _y: any, event: any) => {
+      event.stopPropagation();
+      this.closeSettingsModal();
     });
-    title.setOrigin(0.5, 0.5);
 
-    this.settingsPanel = this.add.container(this.scale.width / 2, this.scale.height / 2, [panelBg, title]);
+    const modalWidth = SETTINGS_MODAL_WIDTH;
+    const modalHeight = SETTINGS_MODAL_HEIGHT + 40;
+
+    const panelShadow = this.add.graphics();
+    panelShadow.fillStyle(0x703300, 0.35);
+    panelShadow.fillRoundedRect(-modalWidth / 2, -modalHeight / 2 + 8, modalWidth, modalHeight, 28);
+
+    const panelBg = this.add.graphics();
+    panelBg.fillStyle(0xfff8ee, 1);
+    panelBg.fillRoundedRect(-modalWidth / 2, -modalHeight / 2, modalWidth, modalHeight, 28);
+    panelBg.lineStyle(6, 0xffa000, 1);
+    panelBg.strokeRoundedRect(-modalWidth / 2, -modalHeight / 2, modalWidth, modalHeight, 28);
+
+    const panelHitArea = this.add.rectangle(0, 0, modalWidth, modalHeight, 0xffffff, 0.001).setInteractive();
+    panelHitArea.on('pointerdown', (_p: any, _x: any, _y: any, event: any) => event.stopPropagation());
+
+    const title = this.add.text(0, -96, 'SETTINGS', {
+      fontFamily: 'Arial Black, Impact, sans-serif',
+      fontSize: '34px',
+      color: '#ff8f00',
+      stroke: '#ffffff',
+      strokeThickness: 6,
+    }).setOrigin(0.5, 0.5);
+    title.setShadow(0, 4, '#c56000', 0, false, true);
+
+    this.settingsPanel = this.add.container(0, 0, [panelShadow, panelBg, panelHitArea, title]);
     this.settingsPanel.setDepth(SETTINGS_UI_DEPTH + 1);
     this.settingsPanel.setVisible(false);
 
-    this.createSettingRow('Music', 'music', -30);
-    this.createSettingRow('FX', 'fx', 20);
-    this.createSettingRow('Haptics', 'haptics', 70);
+    this.createSettingRow('Music', 'music', -35);
+    this.createSettingRow('FX', 'fx', 25);
+    this.createSettingRow('Haptics', 'haptics', 85);
 
-    this.settingsButton = this.add.text(0, 0, '\u2699', {
+    this.settingsButton = this.add.container(0, 0).setDepth(SETTINGS_UI_DEPTH + 2);
+
+    const btnRadius = 28;
+    const sBtnShadow = this.add.graphics();
+    sBtnShadow.fillStyle(0xc56000, 1);
+    sBtnShadow.fillCircle(0, 5, btnRadius);
+
+    const sBtnBg = this.add.graphics();
+    sBtnBg.fillStyle(0xff8c00, 1);
+    sBtnBg.fillCircle(0, 0, btnRadius);
+    sBtnBg.lineStyle(4, 0xffffff, 1);
+    sBtnBg.strokeCircle(0, 0, btnRadius);
+
+    const sBtnIcon = this.add.text(0, 0, '\u2699', {
       fontFamily: 'Arial',
       fontSize: '34px',
       color: '#ffffff',
-      stroke: '#000000',
-      strokeThickness: 4,
-      backgroundColor: '#2a3140',
-      padding: { left: 8, right: 8, top: 4, bottom: 4 },
-    });
-    this.settingsButton.setOrigin(0.5, 0.5);
-    this.settingsButton.setDepth(SETTINGS_UI_DEPTH + 2);
-    this.settingsButton.setInteractive({ useHandCursor: true });
-    this.settingsButton.on(
-      'pointerdown',
-      (
-        _p: Phaser.Input.Pointer,
-        _x: number,
-        _y: number,
-        event: Phaser.Types.Input.EventData
-      ) => {
-        event.stopPropagation();
-        if (this.isSettingsOpen) {
-          this.closeSettingsModal();
-        } else {
-          this.openSettingsModal();
+    }).setOrigin(0.5, 0.5);
+
+    const sBtnHit = this.add.circle(0, 0, btnRadius, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
+
+    this.settingsButton.add([sBtnShadow, sBtnBg, sBtnIcon, sBtnHit]);
+
+    sBtnHit.on('pointerdown', (_p: any,  _x: any,  _y: any, event: any) => {
+      event.stopPropagation();
+      this.triggerHaptic('light');
+
+      this.tweens.add({
+        targets: this.settingsButton,
+        scaleX: 0.85,
+        scaleY: 0.85,
+        duration: 80,
+        yoyo: true,
+        onComplete: () => {
+          if (this.isSettingsOpen) {
+            this.closeSettingsModal();
+          } else {
+            this.openSettingsModal();
+          }
         }
-      }
-    );
+      });
+    });
 
     this.layoutSettingsUI();
     this.refreshSettingsUI();
@@ -574,80 +622,111 @@ export class GameScene extends Phaser.Scene {
 
   private createSettingRow(label: string, key: keyof SettingsState, y: number): void {
     const labelText = this.add.text(-120, y, label, {
-      fontFamily: 'Arial',
+      fontFamily: 'Arial Black, sans-serif',
       fontSize: '26px',
-      color: '#ffffff',
-      stroke: '#000000',
-      strokeThickness: 3,
-    });
-    labelText.setOrigin(0, 0.5);
+      color: '#703300',
+    }).setOrigin(0, 0.5);
 
-    const toggleBackground = this.add
-      .rectangle(110, y, 118, 38, 0x2f7a33, 1)
-      .setStrokeStyle(2, 0xffffff, 0.35)
+    const toggleWidth = 84;
+    const toggleHeight = 44;
+    const toggleX = 40;
+
+    const toggleBg = this.add.graphics();
+    // Wrap handle in a local space so we can tween its x coordinate easily
+    const toggleHandle = this.add.graphics();
+    toggleHandle.y = y;
+    
+    // Draw handle visuals at 0,0 locally
+    toggleHandle.fillStyle(0xffffff, 1);
+    toggleHandle.fillCircle(0, 0, 16);
+    toggleHandle.lineStyle(2, 0x000000, 0.1);
+    toggleHandle.strokeCircle(0, 0, 16);
+
+    const toggleHit = this.add.rectangle(toggleX, y - toggleHeight / 2, toggleWidth, toggleHeight, 0xffffff, 0.001)
+      .setOrigin(0, 0)
       .setInteractive({ useHandCursor: true });
-    const toggleText = this.add.text(110, y, 'ON', {
-      fontFamily: 'Arial',
-      fontSize: '22px',
-      color: '#ffffff',
-      stroke: '#000000',
-      strokeThickness: 3,
-    });
-    toggleText.setOrigin(0.5, 0.5);
-    toggleText.setInteractive({ useHandCursor: true });
 
     const toggle = (event: Phaser.Types.Input.EventData): void => {
       event.stopPropagation();
       this.settings[key] = !this.settings[key];
       this.saveSettings();
-      this.refreshSettingsUI();
+      this.triggerHaptic('light');
+      this.refreshSettingsUI(true);
       if (key === 'music') {
         this.applyMusicSetting();
       }
     };
 
-    toggleBackground.on(
-      'pointerdown',
-      (
-        _p: Phaser.Input.Pointer,
-        _x: number,
-        _y: number,
-        event: Phaser.Types.Input.EventData
-      ) => toggle(event)
-    );
-    toggleText.on(
-      'pointerdown',
-      (
-        _p: Phaser.Input.Pointer,
-        _x: number,
-        _y: number,
-        event: Phaser.Types.Input.EventData
-      ) => toggle(event)
-    );
+    toggleHit.on('pointerdown', (_p: any, _x: any, _y: any, event: any) => toggle(event));
 
-    this.settingsPanel.add([labelText, toggleBackground, toggleText]);
-    this.settingRows.push({ key, toggleBackground, toggleText });
+    this.settingsPanel.add([labelText, toggleBg, toggleHandle, toggleHit]);
+    this.settingRows.push({ key, toggleBg, toggleHandle, baseY: y });
   }
 
   private openSettingsModal(): void {
+    if (this.isSettingsOpen) return;
     this.isSettingsOpen = true;
     this.settingsBackdrop.setVisible(true);
     this.settingsPanel.setVisible(true);
+    this.settingsPanel.setAlpha(0);
+    this.settingsPanel.setScale(0.85);
     this.inputManager.setEnabled(false);
+
+    this.tweens.add({
+      targets: this.settingsPanel,
+      alpha: 1,
+      scaleX: 1,
+      scaleY: 1,
+      duration: 350,
+      ease: 'Back.Out'
+    });
   }
 
   private closeSettingsModal(): void {
+    if (!this.isSettingsOpen) return;
     this.isSettingsOpen = false;
-    this.settingsBackdrop.setVisible(false);
-    this.settingsPanel.setVisible(false);
-    this.inputManager.setEnabled(true);
+    this.gameState === 'game' && this.inputManager.setEnabled(true);
+
+    this.tweens.add({
+      targets: this.settingsPanel,
+      alpha: 0,
+      scaleX: 0.85,
+      scaleY: 0.85,
+      duration: 200,
+      ease: 'Power2.In',
+      onComplete: () => {
+        this.settingsBackdrop.setVisible(false);
+        this.settingsPanel.setVisible(false);
+      }
+    });
   }
 
-  private refreshSettingsUI(): void {
+  private refreshSettingsUI(animate: boolean = false): void {
+    const toggleWidth = 84;
+    const toggleHeight = 44;
+    const toggleX = 40;
+    const pillRadius = 22;
+
     for (const row of this.settingRows) {
       const enabled = this.settings[row.key];
-      row.toggleText.setText(enabled ? 'ON' : 'OFF');
-      row.toggleBackground.setFillStyle(enabled ? 0x2f7a33 : 0x7a2f2f, 1);
+      const targetHandleX = enabled ? toggleX + toggleWidth - 22 : toggleX + 22;
+      
+      row.toggleBg.clear();
+      row.toggleBg.fillStyle(enabled ? 0x4caf50 : 0xe0e0e0, 1);
+      row.toggleBg.fillRoundedRect(toggleX, row.baseY - toggleHeight / 2, toggleWidth, toggleHeight, pillRadius);
+      row.toggleBg.lineStyle(4, enabled ? 0x388e3c : 0x9e9e9e, 1);
+      row.toggleBg.strokeRoundedRect(toggleX, row.baseY - toggleHeight / 2, toggleWidth, toggleHeight, pillRadius);
+
+      if (animate) {
+        this.tweens.add({
+          targets: row.toggleHandle,
+          x: targetHandleX,
+          duration: 200,
+          ease: 'Sine.easeInOut'
+        });
+      } else {
+        row.toggleHandle.x = targetHandleX;
+      }
     }
   }
 
@@ -664,8 +743,8 @@ export class GameScene extends Phaser.Scene {
     const viewHeight = view.height;
 
     this.settingsButton.setPosition(
-      viewX + viewWidth - SETTINGS_BUTTON_SIZE * 0.6,
-      viewY + safeTop
+      viewX + viewWidth - SETTINGS_BUTTON_SIZE * 0.8,
+      viewY + safeTop + 10
     );
     this.settingsBackdrop.setPosition(viewX, viewY);
     this.settingsBackdrop.setSize(viewWidth, viewHeight);
