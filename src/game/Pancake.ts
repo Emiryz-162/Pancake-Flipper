@@ -11,6 +11,10 @@ import {
   PANCAKE_SKIP2_STIFFNESS,
   PANCAKE_END_STIFFNESS,
   PANCAKE_DAMPING,
+  PANCAKE_GUIDE_FORCE,
+  PANCAKE_GUIDE_MAX_DISTANCE,
+  PANCAKE_GUIDE_DISABLE_ABOVE,
+  PANCAKE_VISUAL_RADIUS_PAD,
   PANCAKE_COLOR,
   PANCAKE_SPAWN_X,
   PANCAKE_SPAWN_Y,
@@ -21,11 +25,11 @@ import {
 /**
  * Tek satır soft-body pancake.
  *
- * 5 node, dört katman constraint:
- *  1. Komşu        N0↔N1, N1↔N2, N2↔N3, N3↔N4
- *  2. Skip-1       N0↔N2, N1↔N3, N2↔N4
- *  3. Skip-2       N0↔N3, N1↔N4
- *  4. Uçtan uca    N0↔N4
+ * PANCAKE_NODE_COUNT kadar node ve dört katman constraint:
+ *  1. Komşu
+ *  2. Skip-1
+ *  3. Skip-2
+ *  4. Uçtan uca
  */
 export class Pancake {
   private scene: Phaser.Scene;
@@ -34,21 +38,36 @@ export class Pancake {
   private constraints: MatterJS.ConstraintType[] = [];
   private graphics: Phaser.GameObjects.Graphics;
 
-  constructor(scene: Phaser.Scene) {
+  private bodyApi: {
+    applyForce: (
+      body: MatterJS.BodyType,
+      position: { x: number; y: number },
+      force: { x: number; y: number }
+    ) => void;
+  };
+
+  constructor(scene: Phaser.Scene, spawnX = PANCAKE_SPAWN_X, spawnY = PANCAKE_SPAWN_Y) {
     this.scene = scene;
     this.graphics = scene.add.graphics();
-    this.createNodes();
+    this.bodyApi = this.scene.matter.body as unknown as {
+      applyForce: (
+        body: MatterJS.BodyType,
+        position: { x: number; y: number },
+        force: { x: number; y: number }
+      ) => void;
+    };
+    this.createNodes(spawnX, spawnY);
     this.createConstraints();
   }
 
-  private createNodes(): void {
+  private createNodes(spawnX: number, spawnY: number): void {
     const totalWidth = (PANCAKE_NODE_COUNT - 1) * PANCAKE_NODE_SPACING;
-    const startX = PANCAKE_SPAWN_X - totalWidth / 2;
+    const startX = spawnX - totalWidth / 2;
 
     for (let i = 0; i < PANCAKE_NODE_COUNT; i++) {
       const node = this.scene.matter.add.circle(
         startX + i * PANCAKE_NODE_SPACING,
-        PANCAKE_SPAWN_Y,
+        spawnY,
         PANCAKE_NODE_RADIUS,
         {
           restitution: PANCAKE_NODE_RESTITUTION,
@@ -111,8 +130,48 @@ export class Pancake {
     return Math.atan2(last.position.y - first.position.y, last.position.x - first.position.x);
   }
 
+  applySubtleGuide(targetX: number, targetY: number, panTopY: number): void {
+    const center = this.getCenter();
+
+    // Pancake yeterince yukarı çıktıysa veya hedefin üstündeyse yardım kapansın.
+    if (center.y < panTopY - PANCAKE_GUIDE_DISABLE_ABOVE || center.y <= targetY) {
+      return;
+    }
+
+    const dx = targetX - center.x;
+    const dy = targetY - center.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist <= 0 || dist > PANCAKE_GUIDE_MAX_DISTANCE) {
+      return;
+    }
+
+    const t = 1 - dist / PANCAKE_GUIDE_MAX_DISTANCE;
+    const force = PANCAKE_GUIDE_FORCE * t;
+    const fx = (dx / dist) * force;
+    const fy = (dy / dist) * force;
+
+    for (const node of this.nodes) {
+      this.bodyApi.applyForce(node, node.position, { x: fx, y: fy });
+    }
+  }
+
   update(): void {
     this.drawPill();
+  }
+
+  isOutOfBounds(width: number, height: number, margin: number): boolean {
+    const minX = -margin;
+    const maxX = width + margin;
+    const minY = -margin;
+    const maxY = height + margin;
+
+    for (const node of this.nodes) {
+      const { x, y } = node.position;
+      if (x >= minX && x <= maxX && y >= minY && y <= maxY) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /**
@@ -134,7 +193,7 @@ export class Pancake {
       return projA - projB;
     });
 
-    const r = PANCAKE_NODE_RADIUS + 3; // pill yarı-kalınlığı
+    const r = PANCAKE_NODE_RADIUS + PANCAKE_VISUAL_RADIUS_PAD; // pill yarı-kalınlığı
     const perpAngle = axisAngle + Math.PI / 2;
     const cosP = Math.cos(perpAngle);
     const sinP = Math.sin(perpAngle);

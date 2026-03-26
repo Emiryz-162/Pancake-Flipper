@@ -8,8 +8,8 @@ export const GAME_HEIGHT = 600;
 export const GAME_BG_COLOR = 0x87ceeb; // açık mavi, placeholder
 
 // -- Fizik (Matter.js) --
-export const GRAVITY_Y = 1.5;
-export const CONSTRAINT_ITERATIONS = 10;
+export const GRAVITY_Y = 0.66;
+export const CONSTRAINT_ITERATIONS = 12;
 
 // -- Tava (Pan) --
 export const PAN_WIDTH = 200;
@@ -17,16 +17,23 @@ export const PAN_HEIGHT = 22;
 export const PAN_REST_X = GAME_WIDTH / 2;
 export const PAN_REST_Y = GAME_HEIGHT * 0.7;
 export const PAN_REST_ANGLE = 0.08; // radyan, dinlenmede hafif sağa yatık
-export const PAN_TILT_ANGLE = -0.58; // radyan, sağ uç daha fazla yukarı kalkar (~33°)
+export const PAN_TILT_ANGLE = -0.72; // radyan, sağ uç yukarı kalkar (~41°)
 export const PAN_HANDLE_WIDTH = 40; // placeholder sap genişliği
 export const PAN_PIVOT_TO_CENTER_X = PAN_WIDTH / 2 + PAN_HANDLE_WIDTH; // elde tutulan sap noktasından tava merkezine yatay mesafe
-export const PAN_RAISE_LERP = 0.12; // basılı tutarken açı lerp hızı
-export const PAN_DROP_LERP = 0.22; // bırakıldığında geri dönüş lerp hızı
+export const PAN_RAISE_LERP = 0.156; // basılı tutarken açı lerp hızı
+export const PAN_DROP_LERP = 0.264; // bırakıldığında geri dönüş lerp hızı
 export const PAN_RAISE_Y_OFFSET = -30; // basılı tutarken yukarı kayma (px)
-export const PAN_MAX_ANGLE_STEP = 0.042; // tek framede izin verilen max açı değişimi (radyan)
-export const PAN_FRICTION = 0.16; // yapışmayı azaltıp ayrışmayı kolaylaştırır
-export const PAN_STATIC_FRICTION = 0.18;
+export const PAN_MAX_ANGLE_STEP = 0.0456; // tek framede izin verilen max açı değişimi (radyan)
+export const PAN_FRICTION = 0.24; // pancake'in tavaya daha fazla tutunması için artırıldı
+export const PAN_STATIC_FRICTION = 0.28;
 export const PAN_RESTITUTION = 0.45;
+export const PAN_GUIDE_OFFSET_Y = -26; // pan merkezinin üstündeki hafif yönlendirme noktası
+export const PAN_VISUAL_METAL_HEIGHT = 14; // sadece görsel metal kalınlığı
+export const PAN_VISUAL_EDGE_INSET = 14; // metal kenar kırpma miktarı
+export const PAN_VISUAL_FRONT_RIM = 2; // sağ uçta hafif dudak
+export const PAN_VISUAL_HANDLE_LENGTH = 68; // sadece görsel sap uzunluğu
+export const PAN_VISUAL_HANDLE_THICKNESS = 8; // sadece görsel sap kalınlığı
+export const PAN_VISUAL_HANDLE_ATTACH_INSET = 2; // sapın metal gövdeye giriş payı
 
 // -- Tava Fırlatma (Launch) --
 export const PAN_LAUNCH_BASE_FORCE = 0.04; // temel fırlatma kuvveti
@@ -39,19 +46,25 @@ export const ARM_SHOULDER_Y = GAME_HEIGHT * 0.85;
 export const ARM_COLOR = 0xdeb887; // placeholder ten rengi
 export const ARM_THICKNESS = 12;
 
-// -- Pancake Soft-Body (tek satır, 6 node) --
-export const PANCAKE_NODE_COUNT = 6;
-export const PANCAKE_NODE_RADIUS = 10;
-export const PANCAKE_NODE_SPACING = 18;            // komşu node'lar hafif bindirilir, temas boşluğu azalır
+// -- Pancake Soft-Body (tek satır, ince form) --
+export const PANCAKE_NODE_COUNT = 7;
+export const PANCAKE_NODE_RADIUS = 7;
+export const PANCAKE_NODE_SPACING = 14;            // ince formda temas sürekliliği için hafif bindirme korunur
 export const PANCAKE_NODE_RESTITUTION = 0.42;
 export const PANCAKE_NODE_FRICTION = 0.18;
-export const PANCAKE_NODE_FRICTION_AIR = 0.008;
-export const PANCAKE_NODE_DENSITY = 0.002;
+export const PANCAKE_NODE_FRICTION_AIR = 0.0012;
+export const PANCAKE_NODE_DENSITY = 0.001;
 export const PANCAKE_NEIGHBOR_STIFFNESS = 0.85;    // komşu — şekil iskeleti
 export const PANCAKE_SKIP1_STIFFNESS = 0.68;       // 1 atlama — bükülme direnci
 export const PANCAKE_SKIP2_STIFFNESS = 0.52;       // 2 atlama — uzunluk korunumu
 export const PANCAKE_END_STIFFNESS = 0.45;         // uçtan uca — global boy kilidi
-export const PANCAKE_DAMPING = 0.03;
+export const PANCAKE_DAMPING = 0.01;
+export const PANCAKE_GUIDE_FORCE = 0.00002; // oyuncuya hissettirmeyen çok hafif yardım kuvveti
+export const PANCAKE_GUIDE_MAX_DISTANCE = 220; // rehber noktanın etki yarıçapı
+export const PANCAKE_GUIDE_DISABLE_ABOVE = 90; // pancake panın çok üstündeyse yardım kapanır
+export const PANCAKE_RESPAWN_OFFSET_Y = 250; // pan yüzeyinin üstünde yeniden doğma yüksekliği
+export const PANCAKE_DESPAWN_MARGIN = 120; // ekran dışına taşma payı
+export const PANCAKE_VISUAL_RADIUS_PAD = 1.0; // çizimde fizik yarıçapına eklenecek ekstra kalınlık
 export const PANCAKE_COLOR = 0xd4a030;
 export const PANCAKE_SPAWN_X = PAN_REST_X;
 export const PANCAKE_SPAWN_Y = PAN_REST_Y - 30;

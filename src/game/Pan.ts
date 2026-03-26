@@ -6,13 +6,19 @@ import {
   PAN_REST_ANGLE,
   PAN_TILT_ANGLE,
   PAN_PIVOT_TO_CENTER_X,
-  PAN_HANDLE_WIDTH,
   PAN_RAISE_LERP,
   PAN_DROP_LERP,
   PAN_MAX_ANGLE_STEP,
   PAN_FRICTION,
   PAN_STATIC_FRICTION,
   PAN_RESTITUTION,
+  PAN_GUIDE_OFFSET_Y,
+  PAN_VISUAL_METAL_HEIGHT,
+  PAN_VISUAL_EDGE_INSET,
+  PAN_VISUAL_FRONT_RIM,
+  PAN_VISUAL_HANDLE_LENGTH,
+  PAN_VISUAL_HANDLE_THICKNESS,
+  PAN_VISUAL_HANDLE_ATTACH_INSET,
   PAN_ANGULAR_VELOCITY_FRAMES,
   CATEGORY_PAN,
   CATEGORY_PANCAKE,
@@ -42,6 +48,7 @@ export class Pan {
 
   /** Mevcut merkez Y pozisyonu — pivottan türetilir */
   private currentCenterY = PAN_REST_Y;
+  private currentCenterX = PAN_REST_X;
 
   /** Açı geçmişi — angular velocity hesabı için */
   private angleHistory: number[] = [];
@@ -119,6 +126,7 @@ export class Pan {
 
     const bodyX = this.pivotX + rotatedX;
     const bodyY = this.pivotY + rotatedY;
+    this.currentCenterX = bodyX;
     this.currentCenterY = bodyY;
 
     // Kinematik taşıma hızını Matter'a bildir (collision çözümü daha tutarlı olur)
@@ -146,6 +154,14 @@ export class Pan {
     return this.currentCenterY - PAN_HEIGHT / 2;
   }
 
+  getCenter(): { x: number; y: number } {
+    return { x: this.currentCenterX, y: this.currentCenterY };
+  }
+
+  getGuidePoint(): { x: number; y: number } {
+    return { x: this.currentCenterX, y: this.currentCenterY + PAN_GUIDE_OFFSET_Y };
+  }
+
   /** Bir noktayı (cx, cy) merkezi etrafında açıya göre döndürür */
   private rotatePoint(
     px: number, py: number,
@@ -165,33 +181,74 @@ export class Pan {
     const cos = Math.cos(this.currentAngle);
     const sin = Math.sin(this.currentAngle);
 
-    // Tava yüzeyi — döndürülmüş dikdörtgen
-    const hw = PAN_WIDTH / 2;
-    const hh = PAN_HEIGHT / 2;
-    const panCorners = [
-      this.rotatePoint(centerX - hw, centerY - hh, centerX, centerY, cos, sin),
-      this.rotatePoint(centerX + hw, centerY - hh, centerX, centerY, cos, sin),
-      this.rotatePoint(centerX + hw, centerY + hh, centerX, centerY, cos, sin),
-      this.rotatePoint(centerX - hw, centerY + hh, centerX, centerY, cos, sin),
+    // Metal gövde — ince ve kenarları kırpılmış pan formu
+    const metalHalfW = PAN_WIDTH / 2;
+    const metalHalfH = PAN_VISUAL_METAL_HEIGHT / 2;
+    const edgeInset = PAN_VISUAL_EDGE_INSET;
+    const frontRim = PAN_VISUAL_FRONT_RIM;
+
+    const panLocal = [
+      { x: -metalHalfW + edgeInset, y: -metalHalfH },
+      { x: metalHalfW - edgeInset, y: -metalHalfH - frontRim },
+      { x: metalHalfW, y: 0 },
+      { x: metalHalfW - edgeInset, y: metalHalfH + frontRim },
+      { x: -metalHalfW + edgeInset, y: metalHalfH },
+      { x: -metalHalfW, y: 0 },
     ];
+    const panCorners = panLocal.map((p) =>
+      this.rotatePoint(centerX + p.x, centerY + p.y, centerX, centerY, cos, sin)
+    );
 
     this.graphics.fillStyle(0x444444, 1);
     this.graphics.fillPoints(panCorners, true);
+    this.graphics.lineStyle(2, 0x2e2e2e, 1);
+    this.graphics.strokePoints(panCorners, true);
 
-    // Sap — sol taraftaki küçük dikdörtgen
-    const handleW = PAN_HANDLE_WIDTH;
-    const handleH = PAN_HEIGHT + 4;
-    const handleRight = centerX - hw;
-    const handleTop = centerY - handleH / 2;
+    // Sap — daha ince, daha uzun ve hafif taper
+    const handleLength = PAN_VISUAL_HANDLE_LENGTH;
+    const handleThickness = PAN_VISUAL_HANDLE_THICKNESS;
+    const handleAttachX = centerX - metalHalfW + PAN_VISUAL_HANDLE_ATTACH_INSET;
     const handleCorners = [
-      this.rotatePoint(handleRight - handleW, handleTop, centerX, centerY, cos, sin),
-      this.rotatePoint(handleRight, handleTop, centerX, centerY, cos, sin),
-      this.rotatePoint(handleRight, handleTop + handleH, centerX, centerY, cos, sin),
-      this.rotatePoint(handleRight - handleW, handleTop + handleH, centerX, centerY, cos, sin),
+      this.rotatePoint(handleAttachX, centerY - handleThickness / 2, centerX, centerY, cos, sin),
+      this.rotatePoint(
+        handleAttachX - handleLength * 0.25,
+        centerY - handleThickness * 0.7,
+        centerX,
+        centerY,
+        cos,
+        sin
+      ),
+      this.rotatePoint(
+        handleAttachX - handleLength,
+        centerY - handleThickness * 0.45,
+        centerX,
+        centerY,
+        cos,
+        sin
+      ),
+      this.rotatePoint(
+        handleAttachX - handleLength,
+        centerY + handleThickness * 0.45,
+        centerX,
+        centerY,
+        cos,
+        sin
+      ),
+      this.rotatePoint(
+        handleAttachX - handleLength * 0.25,
+        centerY + handleThickness * 0.7,
+        centerX,
+        centerY,
+        cos,
+        sin
+      ),
+      this.rotatePoint(handleAttachX, centerY + handleThickness / 2, centerX, centerY, cos, sin),
     ];
 
     this.graphics.fillStyle(0x8b4513, 1);
     this.graphics.fillPoints(handleCorners, true);
+    this.graphics.lineStyle(1, 0x5e2f12, 1);
+    this.graphics.strokePoints(handleCorners, true);
   }
 
   destroy(): void {
