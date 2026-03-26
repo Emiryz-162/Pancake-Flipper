@@ -77,7 +77,8 @@ export const PANCAKE_PENETRATION_VELOCITY_DAMP = 0.55; // penetrasyon sonrası a
 export const PANCAKE_PENETRATION_X_PADDING = 2.5; // slab crossing testinde yan kenarlara güvenlik payı
 export const PANCAKE_PENETRATION_PREV_SIDE_EPSILON = 0.6; // önceki frame taraf tespiti toleransı
 export const PANCAKE_PENETRATION_PASSES = 2; // bir framede uygulanacak penetrasyon çözüm pass sayısı
-export const PANCAKE_COLOR = 0xd4a030;
+export const PANCAKE_COLOR = 0xf39a2b;
+export const PANCAKE_STROKE_COLOR = 0xb46312;
 export const PANCAKE_SPAWN_X = PAN_REST_X;
 export const PANCAKE_SPAWN_Y = PAN_REST_Y - 30;
 
@@ -108,8 +109,21 @@ export const POINT_SFX_VOLUME = 0.55;
 
 // -- Settings Modal --
 export const SETTINGS_SAFE_TOP_DESKTOP = 45;
-export const SETTINGS_SAFE_TOP_MOBILE = 120;
+export const SETTINGS_SAFE_TOP_MOBILE = 13;
 export const SETTINGS_BUTTON_SIZE = 44;
+export const SETTINGS_BUTTON_RADIUS = 28;
+export const SETTINGS_BUTTON_MARGIN_RIGHT = 16;
 export const SETTINGS_MODAL_WIDTH = 340;
 export const SETTINGS_MODAL_HEIGHT = 250;
 export const SETTINGS_UI_DEPTH = 2000;
+
+// -- Main Menu Logo --
+export const MENU_LOGO_SCALE_MOBILE = 0.46;
+export const MENU_LOGO_SCALE_DESKTOP = 0.58;
+
+// -- Typography (Logo uyumlu) --
+export const UI_FONT_FAMILY = '"Baloo 2", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
+export const UI_FONT_STYLE = 'normal';
+export const UI_TEXT_PRIMARY_COLOR = '#ffd21f';
+export const UI_TEXT_SECONDARY_COLOR = '#fff2cf';
+export const UI_TEXT_STROKE_COLOR = '#ff7a00';

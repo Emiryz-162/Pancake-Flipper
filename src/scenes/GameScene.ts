@@ -21,10 +21,18 @@ import {
   POINT_SFX_VOLUME,
   SETTINGS_SAFE_TOP_DESKTOP,
   SETTINGS_SAFE_TOP_MOBILE,
-  SETTINGS_BUTTON_SIZE,
+  SETTINGS_BUTTON_RADIUS,
+  SETTINGS_BUTTON_MARGIN_RIGHT,
   SETTINGS_MODAL_WIDTH,
   SETTINGS_MODAL_HEIGHT,
   SETTINGS_UI_DEPTH,
+  MENU_LOGO_SCALE_MOBILE,
+  MENU_LOGO_SCALE_DESKTOP,
+  UI_FONT_FAMILY,
+  UI_FONT_STYLE,
+  UI_TEXT_PRIMARY_COLOR,
+  UI_TEXT_SECONDARY_COLOR,
+  UI_TEXT_STROKE_COLOR,
 } from '../utils/constants';
 
 type SettingsState = {
@@ -80,6 +88,7 @@ export class GameScene extends Phaser.Scene {
 
   preload(): void {
     this.load.image('arm', 'assets/hand.png');
+    this.load.image('logo', 'assets/Logo.png');
     this.load.audio('point', 'assets/Point.mp3');
     this.load.audio('bgm', 'assets/Pancake Main Theme.mp3');
   }
@@ -199,13 +208,13 @@ export class GameScene extends Phaser.Scene {
     scoreBg.strokeRoundedRect(-65, -38, 130, 76, 30);
 
     this.scoreText = this.add.text(0, -2, '0', {
-      fontFamily: 'Arial Black, Impact, sans-serif',
+      fontFamily: UI_FONT_FAMILY,
+      fontStyle: UI_FONT_STYLE,
       fontSize: '52px',
-      color: '#ff8f00',
-      stroke: '#ffffff',
+      color: UI_TEXT_PRIMARY_COLOR,
+      stroke: UI_TEXT_STROKE_COLOR,
       strokeThickness: 8,
     }).setOrigin(0.5, 0.5);
-    this.scoreText.setShadow(0, 4, '#c56000', 0, false, true);
 
     this.scoreContainer.add([scoreBg, this.scoreText]);
 
@@ -219,10 +228,11 @@ export class GameScene extends Phaser.Scene {
     bestBg.strokeRoundedRect(-54, -18, 108, 36, 18);
 
     this.bestText = this.add.text(0, 0, 'BEST 0', {
-      fontFamily: 'Arial Black, sans-serif',
+      fontFamily: UI_FONT_FAMILY,
+      fontStyle: UI_FONT_STYLE,
       fontSize: '18px',
-      color: '#ffffff',
-      stroke: '#c56000',
+      color: UI_TEXT_SECONDARY_COLOR,
+      stroke: UI_TEXT_STROKE_COLOR,
       strokeThickness: 3,
     }).setOrigin(0.5, 0.5);
 
@@ -301,10 +311,11 @@ export class GameScene extends Phaser.Scene {
     const y = centerY + Phaser.Math.FloatBetween(-POINT_POPUP_RANDOM_Y, POINT_POPUP_RANDOM_Y);
 
     const popup = this.add.text(x, y, '+1', {
-      fontFamily: 'Arial Black, Impact, sans-serif',
+      fontFamily: UI_FONT_FAMILY,
+      fontStyle: UI_FONT_STYLE,
       fontSize: `${POINT_POPUP_FONT_SIZE}px`,
-      color: '#ffcd00',
-      stroke: '#c25100',
+      color: UI_TEXT_PRIMARY_COLOR,
+      stroke: UI_TEXT_STROKE_COLOR,
       strokeThickness: 6,
     });
     popup.setShadow(0, 4, '#703300', 0, false, true);
@@ -364,22 +375,17 @@ export class GameScene extends Phaser.Scene {
 
     this.menuContainer = this.add.container(cx, cy).setDepth(1501);
 
-    // Title text with juice
-    const titleText = this.add.text(0, -120, 'PANCAKE', {
-      fontFamily: 'Arial Black, Impact, sans-serif',
-      fontSize: '84px',
-      color: '#ffcd00',
-      stroke: '#cf5e00',
-      strokeThickness: 12,
-    }).setOrigin(0.5);
-    
-    // Title shadow
-    titleText.setShadow(0, 8, '#703300', 0, false, true);
+    const titleBaseY = this.isMobile ? -108 : -136;
+    const titleFloatY = this.isMobile ? -118 : -151;
+    const logoScale = this.isMobile ? MENU_LOGO_SCALE_MOBILE : MENU_LOGO_SCALE_DESKTOP;
+
+    // Title logo (text yerine asset)
+    const titleLogo = this.add.image(0, titleBaseY, 'logo').setOrigin(0.5).setScale(logoScale);
 
     // Floating title animation
     this.tweens.add({
-      targets: titleText,
-      y: -135,
+      targets: titleLogo,
+      y: titleFloatY,
       duration: 1500,
       ease: 'Sine.easeInOut',
       yoyo: true,
@@ -404,10 +410,11 @@ export class GameScene extends Phaser.Scene {
     playBtnBg.strokeRoundedRect(-btnWidth/2, -btnHeight/2, btnWidth, btnHeight, 40);
 
     const playText = this.add.text(0, 0, '▶ PLAY', {
-      fontFamily: 'Arial Black, sans-serif',
+      fontFamily: UI_FONT_FAMILY,
+      fontStyle: UI_FONT_STYLE,
       fontSize: '36px',
-      color: '#ffffff',
-      stroke: '#c25100',
+      color: UI_TEXT_SECONDARY_COLOR,
+      stroke: UI_TEXT_STROKE_COLOR,
       strokeThickness: 5,
     }).setOrigin(0.5, 0.5);
 
@@ -485,7 +492,7 @@ export class GameScene extends Phaser.Scene {
       }
     );
 
-    this.menuContainer.add([titleText, playBtnContainer]);
+    this.menuContainer.add([titleLogo, playBtnContainer]);
   }
 
   private startGame(): void {
@@ -557,13 +564,13 @@ export class GameScene extends Phaser.Scene {
     panelHitArea.on('pointerdown', (_p: any, _x: any, _y: any, event: any) => event.stopPropagation());
 
     const title = this.add.text(0, -96, 'SETTINGS', {
-      fontFamily: 'Arial Black, Impact, sans-serif',
+      fontFamily: UI_FONT_FAMILY,
+      fontStyle: UI_FONT_STYLE,
       fontSize: '34px',
-      color: '#ff8f00',
-      stroke: '#ffffff',
+      color: UI_TEXT_PRIMARY_COLOR,
+      stroke: UI_TEXT_STROKE_COLOR,
       strokeThickness: 6,
     }).setOrigin(0.5, 0.5);
-    title.setShadow(0, 4, '#c56000', 0, false, true);
 
     this.settingsPanel = this.add.container(0, 0, [panelShadow, panelBg, panelHitArea, title]);
     this.settingsPanel.setDepth(SETTINGS_UI_DEPTH + 1);
@@ -575,7 +582,7 @@ export class GameScene extends Phaser.Scene {
 
     this.settingsButton = this.add.container(0, 0).setDepth(SETTINGS_UI_DEPTH + 2);
 
-    const btnRadius = 28;
+    const btnRadius = SETTINGS_BUTTON_RADIUS;
     const sBtnShadow = this.add.graphics();
     sBtnShadow.fillStyle(0xc56000, 1);
     sBtnShadow.fillCircle(0, 5, btnRadius);
@@ -587,7 +594,7 @@ export class GameScene extends Phaser.Scene {
     sBtnBg.strokeCircle(0, 0, btnRadius);
 
     const sBtnIcon = this.add.text(0, 0, '\u2699', {
-      fontFamily: 'Arial',
+      fontFamily: UI_FONT_FAMILY,
       fontSize: '34px',
       color: '#ffffff',
     }).setOrigin(0.5, 0.5);
@@ -622,9 +629,12 @@ export class GameScene extends Phaser.Scene {
 
   private createSettingRow(label: string, key: keyof SettingsState, y: number): void {
     const labelText = this.add.text(-120, y, label, {
-      fontFamily: 'Arial Black, sans-serif',
+      fontFamily: UI_FONT_FAMILY,
+      fontStyle: UI_FONT_STYLE,
       fontSize: '26px',
-      color: '#703300',
+      color: UI_TEXT_SECONDARY_COLOR,
+      stroke: UI_TEXT_STROKE_COLOR,
+      strokeThickness: 3,
     }).setOrigin(0, 0.5);
 
     const toggleWidth = 84;
@@ -743,8 +753,8 @@ export class GameScene extends Phaser.Scene {
     const viewHeight = view.height;
 
     this.settingsButton.setPosition(
-      viewX + viewWidth - SETTINGS_BUTTON_SIZE * 0.8,
-      viewY + safeTop + 10
+      viewX + viewWidth - SETTINGS_BUTTON_MARGIN_RIGHT - SETTINGS_BUTTON_RADIUS,
+      viewY + safeTop + SETTINGS_BUTTON_RADIUS
     );
     this.settingsBackdrop.setPosition(viewX, viewY);
     this.settingsBackdrop.setSize(viewWidth, viewHeight);

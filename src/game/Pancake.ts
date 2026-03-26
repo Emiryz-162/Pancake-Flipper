@@ -20,6 +20,7 @@ import {
   PANCAKE_PENETRATION_VELOCITY_DAMP,
   PANCAKE_PENETRATION_X_PADDING,
   PANCAKE_PENETRATION_PREV_SIDE_EPSILON,
+  PANCAKE_STROKE_COLOR,
   PAN_WIDTH,
   PAN_HEIGHT,
   PANCAKE_COLOR,
@@ -363,7 +364,7 @@ export class Pancake {
 
     this.graphics.fillStyle(PANCAKE_COLOR, 0.92);
     this.graphics.fillPoints(polygon, true);
-    this.graphics.lineStyle(2, 0x8b6914, 1);
+    this.graphics.lineStyle(2, PANCAKE_STROKE_COLOR, 1);
     this.graphics.strokePoints(polygon, true);
   }
 
