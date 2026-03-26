@@ -120,6 +120,28 @@ export const SETTINGS_UI_DEPTH = 2000;
 // -- Main Menu Logo --
 export const MENU_LOGO_SCALE_MOBILE = 0.46;
 export const MENU_LOGO_SCALE_DESKTOP = 0.58;
+export const MENU_PANCAKE_DEPTH = 1500;
+export const MENU_PANCAKE_MAX_ACTIVE = 7;
+export const MENU_PANCAKE_SPAWN_INTERVAL_MIN_MS = 480;
+export const MENU_PANCAKE_SPAWN_INTERVAL_MAX_MS = 980;
+export const MENU_PANCAKE_SPAWN_MARGIN_X = 70;
+export const MENU_PANCAKE_SPAWN_Y_MIN = -280;
+export const MENU_PANCAKE_SPAWN_Y_MAX = -120;
+export const MENU_PANCAKE_DESPAWN_MARGIN = 340;
+export const MENU_PANCAKE_BASE_VX_MIN = -0.5;
+export const MENU_PANCAKE_BASE_VX_MAX = 0.5;
+export const MENU_PANCAKE_BASE_VY_MIN = 0.1;
+export const MENU_PANCAKE_BASE_VY_MAX = 1.0;
+export const MENU_PANCAKE_SPIN_VX_MIN = 0.45;
+export const MENU_PANCAKE_SPIN_VX_MAX = 1.2;
+export const MENU_PANCAKE_SPIN_VY_MIN = 0.22;
+export const MENU_PANCAKE_SPIN_VY_MAX = 0.7;
+export const MENU_PANCAKE_NODE_VX_JITTER = 0.14;
+export const MENU_PANCAKE_NODE_VY_JITTER = 0.12;
+export const MENU_PANCAKE_RANDOM_FORCE_CHANCE = 0.08;
+export const MENU_PANCAKE_RANDOM_FORCE_PUSH_X = 0.000035;
+export const MENU_PANCAKE_RANDOM_FORCE_PUSH_Y = 0.000045;
+export const MENU_PANCAKE_RANDOM_FORCE_TORQUE_Y = 0.00012;
 
 // -- Typography (Logo uyumlu) --
 export const UI_FONT_FAMILY = '"Baloo 2", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';

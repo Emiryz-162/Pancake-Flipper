@@ -28,6 +28,28 @@ import {
   SETTINGS_UI_DEPTH,
   MENU_LOGO_SCALE_MOBILE,
   MENU_LOGO_SCALE_DESKTOP,
+  MENU_PANCAKE_DEPTH,
+  MENU_PANCAKE_MAX_ACTIVE,
+  MENU_PANCAKE_SPAWN_INTERVAL_MIN_MS,
+  MENU_PANCAKE_SPAWN_INTERVAL_MAX_MS,
+  MENU_PANCAKE_SPAWN_MARGIN_X,
+  MENU_PANCAKE_SPAWN_Y_MIN,
+  MENU_PANCAKE_SPAWN_Y_MAX,
+  MENU_PANCAKE_DESPAWN_MARGIN,
+  MENU_PANCAKE_BASE_VX_MIN,
+  MENU_PANCAKE_BASE_VX_MAX,
+  MENU_PANCAKE_BASE_VY_MIN,
+  MENU_PANCAKE_BASE_VY_MAX,
+  MENU_PANCAKE_SPIN_VX_MIN,
+  MENU_PANCAKE_SPIN_VX_MAX,
+  MENU_PANCAKE_SPIN_VY_MIN,
+  MENU_PANCAKE_SPIN_VY_MAX,
+  MENU_PANCAKE_NODE_VX_JITTER,
+  MENU_PANCAKE_NODE_VY_JITTER,
+  MENU_PANCAKE_RANDOM_FORCE_CHANCE,
+  MENU_PANCAKE_RANDOM_FORCE_PUSH_X,
+  MENU_PANCAKE_RANDOM_FORCE_PUSH_Y,
+  MENU_PANCAKE_RANDOM_FORCE_TORQUE_Y,
   UI_FONT_FAMILY,
   UI_FONT_STYLE,
   UI_TEXT_PRIMARY_COLOR,
@@ -56,7 +78,7 @@ export class GameScene extends Phaser.Scene {
   private readonly isMobile = window.matchMedia('(pointer: coarse)').matches;
 
   private inputManager!: InputManager;
-  private pan!: Pan;
+  private pan?: Pan;
   private pancake?: Pancake;
 
   private scoreContainer!: Phaser.GameObjects.Container;
@@ -81,6 +103,8 @@ export class GameScene extends Phaser.Scene {
   private gameState: 'menu' | 'game' = 'menu';
   private menuOverlay?: Phaser.GameObjects.Rectangle;
   private menuContainer?: Phaser.GameObjects.Container;
+  private menuPancakes: Pancake[] = [];
+  private menuPancakeSpawnTimer?: Phaser.Time.TimerEvent;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -98,9 +122,9 @@ export class GameScene extends Phaser.Scene {
 
     this.inputManager = new InputManager(this);
     this.inputManager.setEnabled(false);
-    this.pan = new Pan(this);
     this.createScoreUI();
     this.createMenuUI();
+    this.startMenuPancakeRain();
     this.createSettingsUI();
     this.createMusic();
 
@@ -117,6 +141,11 @@ export class GameScene extends Phaser.Scene {
         this.pancake.destroy();
         this.pancake = undefined;
       }
+      if (this.pan) {
+        this.pan.destroy();
+        this.pan = undefined;
+      }
+      this.stopMenuPancakeRain();
 
       this.menuOverlay?.destroy();
       this.menuContainer?.destroy();
@@ -151,6 +180,10 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (!this.pan) {
+      return;
+    }
+
     const panCenter = this.pan.getCenter();
     const spawnY = this.pan.getTopY() - PANCAKE_RESPAWN_OFFSET_Y;
     this.pancake = new Pancake(this, panCenter.x, spawnY);
@@ -167,6 +200,9 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.inputManager.update();
+    if (!this.pan) {
+      return;
+    }
     this.pan.update(this.inputManager.isHolding);
 
     if (!this.pancake) {
@@ -178,7 +214,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(): void {
+    if (this.gameState === 'menu') {
+      this.updateMenuPancakes();
+      return;
+    }
+
     if (!this.pancake) {
+      return;
+    }
+    if (!this.pan) {
       return;
     }
 
@@ -393,7 +437,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     // Play Button Group inside container
-    const playBtnContainer = this.add.container(0, 50);
+    const playBtnContainer = this.add.container(0, 72);
 
     const btnWidth = 240;
     const btnHeight = 80;
@@ -495,9 +539,136 @@ export class GameScene extends Phaser.Scene {
     this.menuContainer.add([titleLogo, playBtnContainer]);
   }
 
+  private startMenuPancakeRain(): void {
+    this.stopMenuPancakeRain();
+
+    this.spawnMenuPancake();
+    this.spawnMenuPancake();
+    this.scheduleNextMenuPancakeSpawn();
+  }
+
+  private scheduleNextMenuPancakeSpawn(): void {
+    if (this.gameState !== 'menu') {
+      return;
+    }
+
+    const delay = Phaser.Math.Between(
+      MENU_PANCAKE_SPAWN_INTERVAL_MIN_MS,
+      MENU_PANCAKE_SPAWN_INTERVAL_MAX_MS
+    );
+    this.menuPancakeSpawnTimer = this.time.delayedCall(delay, () => {
+      this.menuPancakeSpawnTimer = undefined;
+      if (this.gameState !== 'menu') {
+        return;
+      }
+      this.spawnMenuPancake();
+      this.scheduleNextMenuPancakeSpawn();
+    });
+  }
+
+  private spawnMenuPancake(): void {
+    if (this.gameState !== 'menu') {
+      return;
+    }
+
+    if (this.menuPancakes.length >= MENU_PANCAKE_MAX_ACTIVE) {
+      const oldestPancake = this.menuPancakes.shift();
+      oldestPancake?.destroy();
+    }
+
+    const view = this.scale.getViewPort();
+    const minX = view.x + MENU_PANCAKE_SPAWN_MARGIN_X;
+    const maxX = view.x + view.width - MENU_PANCAKE_SPAWN_MARGIN_X;
+    const spawnX = Phaser.Math.FloatBetween(minX, maxX);
+    const spawnY = view.y + Phaser.Math.FloatBetween(MENU_PANCAKE_SPAWN_Y_MIN, MENU_PANCAKE_SPAWN_Y_MAX);
+
+    const pancake = new Pancake(this, spawnX, spawnY);
+    pancake.setVisualDepth(MENU_PANCAKE_DEPTH);
+    this.setMenuPancakeInitialVelocity(pancake);
+    this.menuPancakes.push(pancake);
+  }
+
+  private setMenuPancakeInitialVelocity(pancake: Pancake): void {
+    const bodyApi = this.matter.body as unknown as {
+      setVelocity: (
+        body: MatterJS.BodyType,
+        velocity: { x: number; y: number }
+      ) => void;
+    };
+    const baseVX = Phaser.Math.FloatBetween(MENU_PANCAKE_BASE_VX_MIN, MENU_PANCAKE_BASE_VX_MAX);
+    const baseVY = Phaser.Math.FloatBetween(MENU_PANCAKE_BASE_VY_MIN, MENU_PANCAKE_BASE_VY_MAX);
+    const spinSign = Math.random() < 0.5 ? -1 : 1;
+    const spinVX = spinSign * Phaser.Math.FloatBetween(MENU_PANCAKE_SPIN_VX_MIN, MENU_PANCAKE_SPIN_VX_MAX);
+    const spinVY = spinSign * Phaser.Math.FloatBetween(MENU_PANCAKE_SPIN_VY_MIN, MENU_PANCAKE_SPIN_VY_MAX);
+    const nodeCount = pancake.nodes.length;
+    const midIndex = (nodeCount - 1) / 2;
+
+    for (let i = 0; i < nodeCount; i++) {
+      const node = pancake.nodes[i];
+      const normalizedOffset = midIndex > 0 ? (i - midIndex) / midIndex : 0;
+      bodyApi.setVelocity(node, {
+        x: baseVX + normalizedOffset * spinVX + Phaser.Math.FloatBetween(-MENU_PANCAKE_NODE_VX_JITTER, MENU_PANCAKE_NODE_VX_JITTER),
+        y: baseVY - normalizedOffset * spinVY + Phaser.Math.FloatBetween(-MENU_PANCAKE_NODE_VY_JITTER, MENU_PANCAKE_NODE_VY_JITTER),
+      });
+    }
+  }
+
+  private updateMenuPancakes(): void {
+    for (let i = this.menuPancakes.length - 1; i >= 0; i--) {
+      const menuPancake = this.menuPancakes[i];
+
+      this.applyMenuPancakeRandomForce(menuPancake);
+      menuPancake.update();
+
+      if (menuPancake.isOutOfBounds(GAME_WIDTH, GAME_HEIGHT, MENU_PANCAKE_DESPAWN_MARGIN)) {
+        menuPancake.destroy();
+        this.menuPancakes.splice(i, 1);
+      }
+    }
+  }
+
+  private applyMenuPancakeRandomForce(menuPancake: Pancake): void {
+    if (Math.random() > MENU_PANCAKE_RANDOM_FORCE_CHANCE || menuPancake.nodes.length < 2) {
+      return;
+    }
+
+    const bodyApi = this.matter.body as unknown as {
+      applyForce: (
+        body: MatterJS.BodyType,
+        position: { x: number; y: number },
+        force: { x: number; y: number }
+      ) => void;
+    };
+
+    const pushX = Phaser.Math.FloatBetween(-MENU_PANCAKE_RANDOM_FORCE_PUSH_X, MENU_PANCAKE_RANDOM_FORCE_PUSH_X);
+    const pushY = Phaser.Math.FloatBetween(-MENU_PANCAKE_RANDOM_FORCE_PUSH_Y, MENU_PANCAKE_RANDOM_FORCE_PUSH_Y);
+
+    for (const node of menuPancake.nodes) {
+      bodyApi.applyForce(node, node.position, { x: pushX, y: pushY });
+    }
+
+    const first = menuPancake.nodes[0];
+    const last = menuPancake.nodes[menuPancake.nodes.length - 1];
+    const torqueY = Phaser.Math.FloatBetween(-MENU_PANCAKE_RANDOM_FORCE_TORQUE_Y, MENU_PANCAKE_RANDOM_FORCE_TORQUE_Y);
+    bodyApi.applyForce(first, first.position, { x: 0, y: -torqueY });
+    bodyApi.applyForce(last, last.position, { x: 0, y: torqueY });
+  }
+
+  private stopMenuPancakeRain(): void {
+    this.menuPancakeSpawnTimer?.remove(false);
+    this.menuPancakeSpawnTimer = undefined;
+
+    for (const menuPancake of this.menuPancakes) {
+      menuPancake.destroy();
+    }
+    this.menuPancakes.length = 0;
+  }
+
   private startGame(): void {
     if (this.gameState !== 'menu') return;
     this.gameState = 'game';
+    this.pan = new Pan(this);
+    this.stopMenuPancakeRain();
     this.inputManager.setEnabled(true);
 
     // Fade out menu elements

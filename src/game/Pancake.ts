@@ -186,6 +186,10 @@ export class Pancake {
     this.drawPill();
   }
 
+  setVisualDepth(depth: number): void {
+    this.graphics.setDepth(depth);
+  }
+
   resolvePenetrationAgainst(panBody: MatterJS.BodyType): void {
     const hw = PAN_WIDTH / 2;
     const hh = PAN_HEIGHT / 2;
