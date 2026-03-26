@@ -19,8 +19,6 @@ import {
   POINT_POPUP_FONT_SIZE,
   POINT_POPUP_DEPTH,
   POINT_SFX_VOLUME,
-  SETTINGS_SAFE_TOP_DESKTOP,
-  SETTINGS_SAFE_TOP_MOBILE,
   SETTINGS_MODAL_WIDTH,
   SETTINGS_MODAL_HEIGHT,
   SETTINGS_UI_DEPTH,
@@ -51,9 +49,6 @@ import {
   TUTORIAL_POPUP_HEIGHT,
   TUTORIAL_UI_DEPTH,
   TUTORIAL_POPUP_MOBILE_SCALE,
-  BACK_MENU_BUTTON_RADIUS,
-  BACK_MENU_BUTTON_MARGIN_LEFT,
-  BACK_MENU_BUTTON_DEPTH,
   UI_FONT_FAMILY,
   UI_FONT_STYLE,
   UI_TEXT_PRIMARY_COLOR,
@@ -130,7 +125,6 @@ export class GameScene extends Phaser.Scene {
   private tutorialOkHit!: Phaser.GameObjects.Rectangle;
   private tutorialOnClose?: () => void;
   private isTutorialPopupOpen = false;
-  private backMenuButton!: Phaser.GameObjects.Container;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -152,10 +146,7 @@ export class GameScene extends Phaser.Scene {
     this.startMenuPancakeRain();
     this.createSettingsUI();
     this.createTutorialUI();
-    this.createBackMenuButton();
     this.layoutTutorialUI();
-    this.layoutBackMenuButton();
-    this.updateBackMenuButtonVisibility();
     this.createMusic();
     this.emitGameStateChangeEvent();
     this.emitSettingsVisibilityEvent();
@@ -190,7 +181,6 @@ export class GameScene extends Phaser.Scene {
       this.settingsPanel.destroy();
       this.tutorialPopup.destroy();
       this.tutorialBackdrop.destroy();
-      this.backMenuButton.destroy();
 
       if (this.backgroundMusic) {
         this.backgroundMusic.stop();
@@ -213,10 +203,14 @@ export class GameScene extends Phaser.Scene {
   public toggleSettingsFromUi(): void {
     this.applyMusicSetting();
     if (this.isSettingsOpen) {
-      this.closeSettingsModal();
       return;
     }
     this.openSettingsModal();
+  }
+
+  public returnToMainMenuFromUi(): void {
+    this.triggerHaptic('light');
+    this.returnToMainMenu();
   }
 
   private emitGameStateChangeEvent(): void {
@@ -330,42 +324,57 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createScoreUI(): void {
-    // Current Score Container
     this.scoreContainer = this.add.container(SCORE_TEXT_X, -80).setDepth(1000).setAlpha(0);
 
-    const scoreBg = this.add.graphics();
-    scoreBg.fillStyle(0xfff3e0, 0.9);
-    scoreBg.fillRoundedRect(-65, -38, 130, 76, 30);
-    scoreBg.lineStyle(5, 0xffa000, 1);
-    scoreBg.strokeRoundedRect(-65, -38, 130, 76, 30);
+    const scoreSurface = this.add.graphics();
+    scoreSurface.fillStyle(0xf8f6ef, 0.98);
+    scoreSurface.fillRoundedRect(-72, -44, 144, 84, 24);
+    scoreSurface.lineStyle(2, 0xe7dcc6, 1);
+    scoreSurface.strokeRoundedRect(-72, -44, 144, 84, 24);
 
-    this.scoreText = this.add.text(0, -2, '0', {
+    const scoreDivider = this.add.graphics();
+    scoreDivider.fillStyle(0xeee6d4, 1);
+    scoreDivider.fillRoundedRect(-72, -12, 144, 2, 1);
+
+    const scoreLabelBg = this.add.graphics();
+    scoreLabelBg.fillStyle(0xe68d56, 1);
+    scoreLabelBg.fillRoundedRect(-40, -38, 80, 24, 12);
+
+    const scoreLabel = this.add.text(0, -26, 'Score', {
       fontFamily: UI_FONT_FAMILY,
-      fontStyle: UI_FONT_STYLE,
-      fontSize: '52px',
-      color: UI_TEXT_PRIMARY_COLOR,
-      stroke: UI_TEXT_STROKE_COLOR,
-      strokeThickness: 8,
+      fontStyle: '600',
+      fontSize: '15px',
+      color: '#fff7ee',
     }).setOrigin(0.5, 0.5);
 
-    this.scoreContainer.add([scoreBg, this.scoreText]);
+    this.scoreText = this.add.text(0, 15, '0', {
+      fontFamily: UI_FONT_FAMILY,
+      fontStyle: '700',
+      fontSize: '46px',
+      color: '#4f4033',
+    }).setOrigin(0.5, 0.5);
 
-    // Best Score Container
+    this.scoreContainer.add([
+      scoreSurface,
+      scoreDivider,
+      scoreLabelBg,
+      scoreLabel,
+      this.scoreText,
+    ]);
+
     this.bestContainer = this.add.container(SCORE_TEXT_X, -38).setDepth(1000).setAlpha(0);
 
     const bestBg = this.add.graphics();
-    bestBg.fillStyle(0xff8c00, 1);
-    bestBg.fillRoundedRect(-54, -18, 108, 36, 18);
-    bestBg.lineStyle(3, 0xffe082, 1);
-    bestBg.strokeRoundedRect(-54, -18, 108, 36, 18);
+    bestBg.fillStyle(0xf2ece0, 0.96);
+    bestBg.fillRoundedRect(-68, -18, 136, 36, 14);
+    bestBg.lineStyle(2, 0xe5d7c1, 1);
+    bestBg.strokeRoundedRect(-68, -18, 136, 36, 14);
 
-    this.bestText = this.add.text(0, 0, 'FLIP +1', {
+    this.bestText = this.add.text(0, 0, 'Flip +1', {
       fontFamily: UI_FONT_FAMILY,
-      fontStyle: UI_FONT_STYLE,
+      fontStyle: '600',
       fontSize: '18px',
-      color: UI_TEXT_SECONDARY_COLOR,
-      stroke: UI_TEXT_STROKE_COLOR,
-      strokeThickness: 3,
+      color: '#6a5848',
     }).setOrigin(0.5, 0.5);
 
     this.bestContainer.add([bestBg, this.bestText]);
@@ -378,7 +387,7 @@ export class GameScene extends Phaser.Scene {
       this.scoreText.setText(this.score.toString());
     }
     if (this.bestText) {
-      this.bestText.setText('FLIP +1');
+      this.bestText.setText('Flip +1');
     }
   }
 
@@ -424,9 +433,9 @@ export class GameScene extends Phaser.Scene {
     if (this.scoreContainer) {
       this.tweens.add({
         targets: this.scoreContainer,
-        scaleX: 1.25,
-        scaleY: 1.25,
-        duration: 120,
+        scaleX: 1.08,
+        scaleY: 1.08,
+        duration: 90,
         yoyo: true,
         ease: 'Quad.easeOut'
       });
@@ -448,13 +457,11 @@ export class GameScene extends Phaser.Scene {
 
     const popup = this.add.text(x, y, '+1', {
       fontFamily: UI_FONT_FAMILY,
-      fontStyle: UI_FONT_STYLE,
-      fontSize: `${POINT_POPUP_FONT_SIZE}px`,
-      color: UI_TEXT_PRIMARY_COLOR,
-      stroke: UI_TEXT_STROKE_COLOR,
-      strokeThickness: 6,
+      fontStyle: '600',
+      fontSize: `${POINT_POPUP_FONT_SIZE - 4}px`,
+      color: '#5f4b39',
     });
-    popup.setShadow(0, 4, '#703300', 0, false, true);
+    popup.setAlpha(0.92);
     popup.setOrigin(0.5, 0.5);
     popup.setDepth(POINT_POPUP_DEPTH);
 
@@ -662,62 +669,6 @@ export class GameScene extends Phaser.Scene {
     this.menuPancakeMotions.clear();
   }
 
-  private createBackMenuButton(): void {
-    this.backMenuButton = this.add.container(0, 0).setDepth(BACK_MENU_BUTTON_DEPTH).setVisible(false);
-
-    const radius = BACK_MENU_BUTTON_RADIUS;
-
-    const shadow = this.add.graphics();
-    shadow.fillStyle(0xc56000, 1);
-    shadow.fillCircle(0, 4, radius);
-
-    const bg = this.add.graphics();
-    bg.fillStyle(0xff8c00, 1);
-    bg.fillCircle(0, 0, radius);
-    bg.lineStyle(4, 0xffffff, 1);
-    bg.strokeCircle(0, 0, radius);
-
-    const icon = this.add.text(0, -1, '<', {
-      fontFamily: UI_FONT_FAMILY,
-      fontStyle: UI_FONT_STYLE,
-      fontSize: '30px',
-      color: '#fff6e3',
-      stroke: UI_TEXT_STROKE_COLOR,
-      strokeThickness: 4,
-    }).setOrigin(0.5, 0.5);
-
-    const hit = this.add.circle(0, 0, radius, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
-    hit.on('pointerdown', (_p: any, _x: any, _y: any, event: any) => {
-      event.stopPropagation();
-      this.triggerHaptic('light');
-      this.tweens.add({
-        targets: this.backMenuButton,
-        scaleX: 0.9,
-        scaleY: 0.9,
-        duration: 90,
-        yoyo: true,
-        onComplete: () => this.returnToMainMenu(),
-      });
-    });
-
-    this.backMenuButton.add([shadow, bg, icon, hit]);
-  }
-
-  private layoutBackMenuButton(): void {
-    const view = this.scale.getViewPort();
-    const safeTopPx = this.isMobile ? SETTINGS_SAFE_TOP_MOBILE : SETTINGS_SAFE_TOP_DESKTOP;
-    const safeTopWorld = this.getSafeTopWorld(safeTopPx);
-    const y = view.y + safeTopWorld + BACK_MENU_BUTTON_RADIUS;
-    this.backMenuButton.setPosition(
-      view.x + BACK_MENU_BUTTON_MARGIN_LEFT + BACK_MENU_BUTTON_RADIUS,
-      y
-    );
-  }
-
-  private updateBackMenuButtonVisibility(): void {
-    this.backMenuButton.setVisible(this.gameState === 'game' || this.gameState === 'tutorial');
-  }
-
   private returnToMainMenu(): void {
     if (this.gameState === 'menu') {
       return;
@@ -761,78 +712,74 @@ export class GameScene extends Phaser.Scene {
 
     this.createMenuUI();
     this.startMenuPancakeRain();
-    this.updateBackMenuButtonVisibility();
     this.emitGameStateChangeEvent();
   }
 
   private createTutorialUI(): void {
     const view = this.scale.getViewPort();
     this.tutorialBackdrop = this.add
-      .rectangle(0, 0, view.width, view.height, 0x000000, 0.55)
+      .rectangle(0, 0, view.width, view.height, 0x2d241e, 0.34)
       .setOrigin(0, 0)
       .setDepth(TUTORIAL_UI_DEPTH)
       .setVisible(false)
       .setInteractive();
 
     const panelShadow = this.add.graphics();
-    panelShadow.fillStyle(0x703300, 0.35);
+    panelShadow.fillStyle(0x000000, 0.1);
     panelShadow.fillRoundedRect(
-      -TUTORIAL_POPUP_WIDTH / 2,
-      -TUTORIAL_POPUP_HEIGHT / 2 + 8,
+      -TUTORIAL_POPUP_WIDTH / 2 + 2,
+      -TUTORIAL_POPUP_HEIGHT / 2 + 6,
       TUTORIAL_POPUP_WIDTH,
       TUTORIAL_POPUP_HEIGHT,
-      24
+      22
     );
 
     const panelBg = this.add.graphics();
-    panelBg.fillStyle(0xfff8ee, 1);
+    panelBg.fillStyle(0xfcfbf8, 1);
     panelBg.fillRoundedRect(
       -TUTORIAL_POPUP_WIDTH / 2,
       -TUTORIAL_POPUP_HEIGHT / 2,
       TUTORIAL_POPUP_WIDTH,
       TUTORIAL_POPUP_HEIGHT,
-      24
+      22
     );
-    panelBg.lineStyle(6, 0xffa000, 1);
+    panelBg.lineStyle(2, 0xe8dfd1, 1);
     panelBg.strokeRoundedRect(
       -TUTORIAL_POPUP_WIDTH / 2,
       -TUTORIAL_POPUP_HEIGHT / 2,
       TUTORIAL_POPUP_WIDTH,
       TUTORIAL_POPUP_HEIGHT,
-      24
+      22
     );
 
-    this.tutorialText = this.add.text(0, -34, '', {
+    this.tutorialText = this.add.text(0, -26, '', {
       fontFamily: UI_FONT_FAMILY,
-      fontStyle: UI_FONT_STYLE,
-      fontSize: '30px',
+      fontStyle: '600',
+      fontSize: '26px',
       align: 'center',
-      color: UI_TEXT_SECONDARY_COLOR,
-      stroke: UI_TEXT_STROKE_COLOR,
-      strokeThickness: 4,
-      wordWrap: { width: TUTORIAL_POPUP_WIDTH - 56 },
+      color: '#4f4033',
+      wordWrap: { width: TUTORIAL_POPUP_WIDTH - 72 },
     }).setOrigin(0.5, 0.5);
 
     const okBg = this.add.graphics();
-    okBg.fillStyle(0xff8c00, 1);
-    okBg.fillRoundedRect(-86, 62, 172, 56, 20);
-    okBg.lineStyle(4, 0xffffff, 1);
-    okBg.strokeRoundedRect(-86, 62, 172, 56, 20);
+    okBg.fillStyle(0xf2ece0, 1);
+    okBg.fillRoundedRect(-70, 58, 140, 44, 14);
+    okBg.lineStyle(2, 0xdfd3bf, 1);
+    okBg.strokeRoundedRect(-70, 58, 140, 44, 14);
 
-    const okText = this.add.text(0, 90, 'OK', {
+    const okText = this.add.text(0, 80, 'OK', {
       fontFamily: UI_FONT_FAMILY,
-      fontStyle: UI_FONT_STYLE,
-      fontSize: '28px',
-      color: '#fff6e3',
-      stroke: UI_TEXT_STROKE_COLOR,
-      strokeThickness: 4,
+      fontStyle: '600',
+      fontSize: '24px',
+      color: '#5f4d3f',
     }).setOrigin(0.5, 0.5);
 
-    this.tutorialOkHit = this.add.rectangle(0, 90, 172, 56, 0xffffff, 0.001)
+    this.tutorialOkHit = this.add.rectangle(0, 80, 140, 44, 0xffffff, 0.001)
       .setOrigin(0.5, 0.5)
       .setInteractive({ useHandCursor: true });
     this.tutorialOkHit.on('pointerdown', (_p: any, _x: any, _y: any, event: any) => {
       event.stopPropagation();
+      this.triggerHaptic('light');
       this.closeTutorialPopup();
     });
 
@@ -968,7 +915,6 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.showTutorialPopup('Tap anywhere to spawn a pancake.');
-    this.updateBackMenuButtonVisibility();
   }
 
   private startGame(): void {
@@ -979,7 +925,6 @@ export class GameScene extends Phaser.Scene {
     this.pan = new Pan(this);
     this.stopMenuPancakeRain();
     this.inputManager.setEnabled(true);
-    this.updateBackMenuButtonVisibility();
 
     // Fade out menu elements
     this.tweens.add({
@@ -1017,7 +962,7 @@ export class GameScene extends Phaser.Scene {
   private createSettingsUI(): void {
     const view = this.scale.getViewPort();
     this.settingsBackdrop = this.add
-      .rectangle(0, 0, view.width, view.height, 0x000000, 0.55)
+      .rectangle(0, 0, view.width, view.height, 0x2d241e, 0.46)
       .setOrigin(0, 0)
       .setDepth(SETTINGS_UI_DEPTH)
       .setVisible(false)
@@ -1031,64 +976,106 @@ export class GameScene extends Phaser.Scene {
     const modalWidth = SETTINGS_MODAL_WIDTH;
     const modalHeight = SETTINGS_MODAL_HEIGHT + 40;
 
+    const panelGlow = this.add.graphics();
+    panelGlow.fillStyle(0xe9c46a, 0.12);
+    panelGlow.fillRoundedRect(
+      -modalWidth / 2 - 16,
+      -modalHeight / 2 - 16,
+      modalWidth + 32,
+      modalHeight + 32,
+      40
+    );
+
     const panelShadow = this.add.graphics();
-    panelShadow.fillStyle(0x703300, 0.35);
-    panelShadow.fillRoundedRect(-modalWidth / 2, -modalHeight / 2 + 8, modalWidth, modalHeight, 28);
+    panelShadow.fillStyle(0xcdb496, 0.55);
+    panelShadow.fillRoundedRect(-modalWidth / 2, -modalHeight / 2 + 10, modalWidth, modalHeight, 30);
 
     const panelBg = this.add.graphics();
-    panelBg.fillStyle(0xfff8ee, 1);
-    panelBg.fillRoundedRect(-modalWidth / 2, -modalHeight / 2, modalWidth, modalHeight, 28);
-    panelBg.lineStyle(6, 0xffa000, 1);
-    panelBg.strokeRoundedRect(-modalWidth / 2, -modalHeight / 2, modalWidth, modalHeight, 28);
+    panelBg.fillStyle(0xfaf9f6, 1);
+    panelBg.fillRoundedRect(-modalWidth / 2, -modalHeight / 2, modalWidth, modalHeight, 30);
+    panelBg.lineStyle(4, 0xd4a46f, 1);
+    panelBg.strokeRoundedRect(-modalWidth / 2, -modalHeight / 2, modalWidth, modalHeight, 30);
+
+    const panelInner = this.add.graphics();
+    panelInner.fillStyle(0xf5f1e3, 1);
+    panelInner.fillRoundedRect(-modalWidth / 2 + 10, -modalHeight / 2 + 10, modalWidth - 20, modalHeight - 20, 24);
+
+    const titlePillShadow = this.add.graphics();
+    titlePillShadow.fillStyle(0xc26e3a, 1);
+    titlePillShadow.fillRoundedRect(-98, -modalHeight / 2 + 30, 196, 50, 22);
+
+    const titlePill = this.add.graphics();
+    titlePill.fillStyle(0xe68d56, 1);
+    titlePill.fillRoundedRect(-98, -modalHeight / 2 + 24, 196, 50, 22);
 
     const panelHitArea = this.add.rectangle(0, 0, modalWidth, modalHeight, 0xffffff, 0.001).setInteractive();
     panelHitArea.on('pointerdown', (_p: any, _x: any, _y: any, event: any) => event.stopPropagation());
 
-    const title = this.add.text(0, -96, 'SETTINGS', {
+    const title = this.add.text(0, -modalHeight / 2 + 49, 'SETTINGS', {
       fontFamily: UI_FONT_FAMILY,
-      fontStyle: UI_FONT_STYLE,
-      fontSize: '34px',
-      color: UI_TEXT_PRIMARY_COLOR,
-      stroke: UI_TEXT_STROKE_COLOR,
-      strokeThickness: 6,
+      fontSize: '28px',
+      color: '#fffaf1',
+      fontStyle: '700',
     }).setOrigin(0.5, 0.5);
 
-    this.settingsPanel = this.add.container(0, 0, [panelShadow, panelBg, panelHitArea, title]);
+    const subtitle = this.add.text(0, -modalHeight / 2 + 98, 'Cozy controls for your kitchen', {
+      fontFamily: UI_FONT_FAMILY,
+      fontStyle: UI_FONT_STYLE,
+      fontSize: '18px',
+      color: '#7a6a5d',
+    }).setOrigin(0.5, 0.5);
+
+    this.settingsPanel = this.add.container(0, 0, [
+      panelGlow,
+      panelShadow,
+      panelBg,
+      panelInner,
+      titlePillShadow,
+      titlePill,
+      panelHitArea,
+      title,
+      subtitle,
+    ]);
     this.settingsPanel.setDepth(SETTINGS_UI_DEPTH + 1);
     this.settingsPanel.setVisible(false);
 
-    this.createSettingRow('Music', 'music', -35);
-    this.createSettingRow('FX', 'fx', 25);
-    this.createSettingRow('Haptics', 'haptics', 85);
+    this.createSettingRow('Music', 'music', -26);
+    this.createSettingRow('FX', 'fx', 34);
+    this.createSettingRow('Haptics', 'haptics', 94);
 
     this.layoutSettingsUI();
     this.refreshSettingsUI();
   }
 
   private createSettingRow(label: string, key: keyof SettingsState, y: number): void {
-    const labelText = this.add.text(-120, y, label, {
+    const modalWidth = SETTINGS_MODAL_WIDTH;
+    const rowLeft = -modalWidth / 2 + 24;
+    const rowWidth = modalWidth - 48;
+    const rowHeight = 56;
+    const toggleWidth = 92;
+    const toggleHeight = 42;
+    const toggleX = rowLeft + rowWidth - toggleWidth - 12;
+
+    const rowShadow = this.add.graphics();
+    rowShadow.fillStyle(0xdbcfb0, 1);
+    rowShadow.fillRoundedRect(rowLeft, y - rowHeight / 2 + 4, rowWidth, rowHeight, 20);
+
+    const rowBg = this.add.graphics();
+    rowBg.fillStyle(0xfdfcf0, 1);
+    rowBg.fillRoundedRect(rowLeft, y - rowHeight / 2, rowWidth, rowHeight, 20);
+    rowBg.lineStyle(2, 0xe7dcc4, 1);
+    rowBg.strokeRoundedRect(rowLeft, y - rowHeight / 2, rowWidth, rowHeight, 20);
+
+    const labelText = this.add.text(rowLeft + 16, y, label, {
       fontFamily: UI_FONT_FAMILY,
-      fontStyle: UI_FONT_STYLE,
-      fontSize: '26px',
-      color: UI_TEXT_SECONDARY_COLOR,
-      stroke: UI_TEXT_STROKE_COLOR,
-      strokeThickness: 3,
+      fontStyle: '600',
+      fontSize: '25px',
+      color: '#5c4033',
     }).setOrigin(0, 0.5);
 
-    const toggleWidth = 84;
-    const toggleHeight = 44;
-    const toggleX = 40;
-
     const toggleBg = this.add.graphics();
-    // Wrap handle in a local space so we can tween its x coordinate easily
     const toggleHandle = this.add.graphics();
     toggleHandle.y = y;
-    
-    // Draw handle visuals at 0,0 locally
-    toggleHandle.fillStyle(0xffffff, 1);
-    toggleHandle.fillCircle(0, 0, 16);
-    toggleHandle.lineStyle(2, 0x000000, 0.1);
-    toggleHandle.strokeCircle(0, 0, 16);
 
     const toggleHit = this.add.rectangle(toggleX, y - toggleHeight / 2, toggleWidth, toggleHeight, 0xffffff, 0.001)
       .setOrigin(0, 0)
@@ -1107,7 +1094,7 @@ export class GameScene extends Phaser.Scene {
 
     toggleHit.on('pointerdown', (_p: any, _x: any, _y: any, event: any) => toggle(event));
 
-    this.settingsPanel.add([labelText, toggleBg, toggleHandle, toggleHit]);
+    this.settingsPanel.add([rowShadow, rowBg, labelText, toggleBg, toggleHandle, toggleHit]);
     this.settingRows.push({ key, toggleBg, toggleHandle, baseY: y });
   }
 
@@ -1154,20 +1141,37 @@ export class GameScene extends Phaser.Scene {
   }
 
   private refreshSettingsUI(animate: boolean = false): void {
-    const toggleWidth = 84;
-    const toggleHeight = 44;
-    const toggleX = 40;
-    const pillRadius = 22;
+    const modalWidth = SETTINGS_MODAL_WIDTH;
+    const rowLeft = -modalWidth / 2 + 24;
+    const rowWidth = modalWidth - 48;
+    const toggleWidth = 92;
+    const toggleHeight = 42;
+    const toggleX = rowLeft + rowWidth - toggleWidth - 12;
+    const pillRadius = 21;
 
     for (const row of this.settingRows) {
       const enabled = this.settings[row.key];
-      const targetHandleX = enabled ? toggleX + toggleWidth - 22 : toggleX + 22;
+      const targetHandleX = enabled ? toggleX + toggleWidth - 20 : toggleX + 20;
       
       row.toggleBg.clear();
-      row.toggleBg.fillStyle(enabled ? 0x4caf50 : 0xe0e0e0, 1);
+      row.toggleBg.fillStyle(enabled ? 0xc26e3a : 0xd5c8af, 1);
+      row.toggleBg.fillRoundedRect(
+        toggleX,
+        row.baseY - toggleHeight / 2 + 3,
+        toggleWidth,
+        toggleHeight,
+        pillRadius
+      );
+      row.toggleBg.fillStyle(enabled ? 0xe68d56 : 0xf2ead3, 1);
       row.toggleBg.fillRoundedRect(toggleX, row.baseY - toggleHeight / 2, toggleWidth, toggleHeight, pillRadius);
-      row.toggleBg.lineStyle(4, enabled ? 0x388e3c : 0x9e9e9e, 1);
+      row.toggleBg.lineStyle(2, enabled ? 0xbf6b38 : 0xcab698, 1);
       row.toggleBg.strokeRoundedRect(toggleX, row.baseY - toggleHeight / 2, toggleWidth, toggleHeight, pillRadius);
+
+      row.toggleHandle.clear();
+      row.toggleHandle.fillStyle(enabled ? 0xfff7ea : 0xfffcf5, 1);
+      row.toggleHandle.fillCircle(0, 0, 16);
+      row.toggleHandle.lineStyle(2, enabled ? 0xd39061 : 0xd7ccb9, 1);
+      row.toggleHandle.strokeCircle(0, 0, 16);
 
       if (animate) {
         this.tweens.add({
@@ -1185,7 +1189,6 @@ export class GameScene extends Phaser.Scene {
   private handleResize(): void {
     this.layoutSettingsUI();
     this.layoutTutorialUI();
-    this.layoutBackMenuButton();
   }
 
   private layoutSettingsUI(): void {
@@ -1206,14 +1209,6 @@ export class GameScene extends Phaser.Scene {
     this.tutorialBackdrop.setSize(view.width, view.height);
     this.tutorialBackdrop.setDisplaySize(view.width, view.height);
     this.tutorialPopup.setPosition(view.x + view.width / 2, view.y + view.height / 2);
-  }
-
-  private getSafeTopWorld(safeTopPx: number): number {
-    const scaleY = this.scale.displayScale?.y ?? 1;
-    if (!Number.isFinite(scaleY) || scaleY <= 0) {
-      return safeTopPx;
-    }
-    return safeTopPx / scaleY;
   }
 
   private loadSettings(): SettingsState {

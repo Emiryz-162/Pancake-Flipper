@@ -42,9 +42,10 @@ const getGameScene = (): GameScene | undefined => {
 };
 
 const menuUi = document.getElementById('menu-ui');
+const backButton = document.getElementById('back-button');
 const playButton = document.getElementById('play-button');
 const tutorialButton = document.getElementById('tutorial-button');
-const settingsButton = document.getElementById('settings-button');
+const settingsButton = document.getElementById('settings-button') as HTMLButtonElement | null;
 let currentState: 'menu' | 'game' | 'tutorial' = 'menu';
 let isSettingsOpen = false;
 
@@ -54,6 +55,24 @@ const syncMenuVisibility = (): void => {
   }
   const showMenu = currentState === 'menu' && !isSettingsOpen;
   menuUi.classList.toggle('hidden', !showMenu);
+};
+
+const syncBackButtonVisibility = (): void => {
+  if (!backButton) {
+    return;
+  }
+  const showBack = currentState !== 'menu';
+  backButton.classList.toggle('hidden', !showBack);
+};
+
+const syncSettingsButtonInteractivity = (): void => {
+  if (!settingsButton) {
+    return;
+  }
+  settingsButton.disabled = isSettingsOpen;
+  settingsButton.classList.toggle('opacity-60', isSettingsOpen);
+  settingsButton.classList.toggle('pointer-events-none', isSettingsOpen);
+  settingsButton.classList.toggle('cursor-not-allowed', isSettingsOpen);
 };
 
 playButton?.addEventListener('click', (event) => {
@@ -68,7 +87,15 @@ tutorialButton?.addEventListener('click', (event) => {
 
 settingsButton?.addEventListener('click', (event) => {
   event.preventDefault();
+  if (isSettingsOpen) {
+    return;
+  }
   getGameScene()?.toggleSettingsFromUi();
+});
+
+backButton?.addEventListener('click', (event) => {
+  event.preventDefault();
+  getGameScene()?.returnToMainMenuFromUi();
 });
 
 window.addEventListener('pancake:statechange', (event: Event) => {
@@ -78,6 +105,7 @@ window.addEventListener('pancake:statechange', (event: Event) => {
   }
   currentState = state;
   syncMenuVisibility();
+  syncBackButtonVisibility();
 });
 
 window.addEventListener('pancake:settingschange', (event: Event) => {
@@ -87,7 +115,10 @@ window.addEventListener('pancake:settingschange', (event: Event) => {
   }
   isSettingsOpen = nextOpen;
   syncMenuVisibility();
+  syncSettingsButtonInteractivity();
 });
+
+syncSettingsButtonInteractivity();
 
 // Debug erisimi - prototype'da kullanilacak, ship'te kaldirilacak
 (window as unknown as Record<string, unknown>).__GAME__ = game;
