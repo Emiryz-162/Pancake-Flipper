@@ -10,18 +10,18 @@ import {
   VELOCITY_ITERATIONS,
 } from './utils/constants';
 
-const renderResolution = Math.min(window.devicePixelRatio || 1, 2);
+const renderResolution = Math.min(window.devicePixelRatio || 1, 3);
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game-container',
   width: GAME_WIDTH,
   height: GAME_HEIGHT,
-  autoRound: false,
+  autoRound: true,
   backgroundColor: GAME_BG_COLOR,
   render: {
     antialias: true,
-    roundPixels: false,
+    roundPixels: true,
   },
   scale: {
     mode: Phaser.Scale.ENVELOP,
@@ -59,6 +59,8 @@ const backButton = document.getElementById('back-button');
 const playButton = document.getElementById('play-button');
 const tutorialButton = document.getElementById('tutorial-button');
 const settingsButton = document.getElementById('settings-button') as HTMLButtonElement | null;
+const scoreHud = document.getElementById('score-hud');
+const scoreValue = document.getElementById('score-value');
 let currentState: 'menu' | 'game' | 'tutorial' = 'menu';
 let isSettingsOpen = false;
 
@@ -86,6 +88,27 @@ const syncSettingsButtonInteractivity = (): void => {
   settingsButton.classList.toggle('opacity-60', isSettingsOpen);
   settingsButton.classList.toggle('pointer-events-none', isSettingsOpen);
   settingsButton.classList.toggle('cursor-not-allowed', isSettingsOpen);
+};
+
+const syncScoreHudVisibility = (): void => {
+  if (!scoreHud) {
+    return;
+  }
+  const showHud = currentState !== 'menu' && !isSettingsOpen;
+  scoreHud.classList.toggle('hidden', !showHud);
+};
+
+const updateScoreHud = (score: number, pulse: boolean): void => {
+  if (scoreValue) {
+    scoreValue.textContent = String(score);
+  }
+  if (!scoreHud || !pulse) {
+    return;
+  }
+  scoreHud.classList.remove('score-hud-pop');
+  // Restart animation on each score increment.
+  void scoreHud.offsetWidth;
+  scoreHud.classList.add('score-hud-pop');
 };
 
 playButton?.addEventListener('click', (event) => {
@@ -119,6 +142,7 @@ window.addEventListener('pancake:statechange', (event: Event) => {
   currentState = state;
   syncMenuVisibility();
   syncBackButtonVisibility();
+  syncScoreHudVisibility();
 });
 
 window.addEventListener('pancake:settingschange', (event: Event) => {
@@ -129,9 +153,19 @@ window.addEventListener('pancake:settingschange', (event: Event) => {
   isSettingsOpen = nextOpen;
   syncMenuVisibility();
   syncSettingsButtonInteractivity();
+  syncScoreHudVisibility();
+});
+
+window.addEventListener('pancake:scorechange', (event: Event) => {
+  const detail = (event as CustomEvent<{ score?: number; pulse?: boolean }>).detail;
+  if (!detail || typeof detail.score !== 'number') {
+    return;
+  }
+  updateScoreHud(detail.score, Boolean(detail.pulse));
 });
 
 syncSettingsButtonInteractivity();
+syncScoreHudVisibility();
 
 // Debug erisimi - prototype'da kullanilacak, ship'te kaldirilacak
 (window as unknown as Record<string, unknown>).__GAME__ = game;

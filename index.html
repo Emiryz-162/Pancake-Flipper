@@ -113,6 +113,50 @@
       right: 0;
     }
 
+    .score-hud {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      min-width: 124px;
+      height: 52px;
+      padding: 0 16px;
+      border-radius: 16px;
+      background: rgba(250, 249, 246, 0.94);
+      border: 1px solid rgba(216, 199, 178, 0.94);
+      box-shadow: 0 8px 18px rgba(80, 56, 31, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      pointer-events: none;
+      backdrop-filter: blur(10px);
+      transform-origin: center;
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+
+    .score-label {
+      font: 700 12px/1 "Segoe UI", "Trebuchet MS", sans-serif;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #6f5a49;
+      opacity: 0.92;
+    }
+
+    .score-value {
+      font: 800 27px/1 "Segoe UI", "Trebuchet MS", sans-serif;
+      letter-spacing: 0.01em;
+      color: #4f4033;
+      min-width: 22px;
+      text-align: center;
+      text-rendering: geometricPrecision;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .score-hud-pop {
+      animation: scorePop 170ms ease-out;
+    }
+
     .menu-ui {
       position: relative;
       z-index: 40;
@@ -284,6 +328,18 @@
         transform: translateY(0);
       }
     }
+
+    @keyframes scorePop {
+      0% {
+        transform: translate(-50%, -50%) scale(1);
+      }
+      45% {
+        transform: translate(-50%, -50%) scale(1.1);
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(1);
+      }
+    }
   </style>
 </head>
 <body>
@@ -297,6 +353,10 @@
       <button id="settings-button" class="icon-button" type="button" aria-label="Settings">
         settings
       </button>
+      <div id="score-hud" class="score-hud hidden" aria-live="polite" aria-label="Score">
+        <span class="score-label">Score</span>
+        <span id="score-value" class="score-value">0</span>
+      </div>
     </div>
   </header>
 

@@ -17,8 +17,6 @@ import {
   POINT_POPUP_FONT_SIZE,
   POINT_POPUP_DEPTH,
   POINT_SFX_VOLUME,
-  SETTINGS_SAFE_TOP_DESKTOP,
-  SETTINGS_SAFE_TOP_MOBILE,
   SETTINGS_MODAL_WIDTH,
   SETTINGS_MODAL_HEIGHT,
   SETTINGS_UI_DEPTH,
@@ -94,8 +92,6 @@ export class GameScene extends Phaser.Scene {
   private pan?: Pan;
   private pancake?: Pancake;
 
-  private scoreContainer!: Phaser.GameObjects.Container;
-  private scoreText!: Phaser.GameObjects.Text;
   private score = 0;
   private previousPancakeAngle?: number;
   private flipProgress = 0;
@@ -136,16 +132,17 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     this.settings = this.loadSettings();
+    this.cameras.main.setRoundPixels(true);
 
     this.inputManager = new InputManager(this);
     this.inputManager.setEnabled(false);
-    this.createScoreUI();
     this.createMenuUI();
     this.startMenuPancakeRain();
     this.createSettingsUI();
     this.createTutorialUI();
     this.layoutTutorialUI();
     this.createMusic();
+    this.refreshScoreUI();
     this.emitGameStateChangeEvent();
     this.emitSettingsVisibilityEvent();
 
@@ -173,7 +170,6 @@ export class GameScene extends Phaser.Scene {
       this.menuOverlay?.destroy();
       this.menuContainer?.destroy();
 
-      this.scoreContainer?.destroy();
       this.settingsBackdrop.destroy();
       this.settingsPanel.destroy();
       this.tutorialPopup.destroy();
@@ -320,109 +316,16 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private createScoreUI(): void {
-    this.scoreContainer = this.add
-      .container(this.getHudCenterX(), this.getScoreHiddenY())
-      .setDepth(1000)
-      .setAlpha(0);
-    const textResolution = this.getTextResolution();
-
-    const scoreSurface = this.add.graphics();
-    scoreSurface.fillStyle(0xf8f6ef, 0.98);
-    scoreSurface.fillRoundedRect(-72, -44, 144, 84, 24);
-    scoreSurface.lineStyle(2, 0xe7dcc6, 1);
-    scoreSurface.strokeRoundedRect(-72, -44, 144, 84, 24);
-
-    const scoreDivider = this.add.graphics();
-    scoreDivider.fillStyle(0xeee6d4, 1);
-    scoreDivider.fillRoundedRect(-72, -12, 144, 2, 1);
-
-    const scoreLabelBg = this.add.graphics();
-    scoreLabelBg.fillStyle(0xe68d56, 1);
-    scoreLabelBg.fillRoundedRect(-40, -38, 80, 24, 12);
-
-    const scoreLabel = this.add.text(0, -26, 'Score', {
-      fontFamily: UI_FONT_FAMILY,
-      fontStyle: '600',
-      fontSize: '15px',
-      color: '#fff7ee',
-    })
-      .setResolution(textResolution)
-      .setOrigin(0.5, 0.5);
-
-    this.scoreText = this.add.text(0, 15, '0', {
-      fontFamily: UI_FONT_FAMILY,
-      fontStyle: '700',
-      fontSize: '46px',
-      color: '#4f4033',
-    })
-      .setResolution(textResolution)
-      .setOrigin(0.5, 0.5);
-
-    this.scoreContainer.add([
-      scoreSurface,
-      scoreDivider,
-      scoreLabelBg,
-      scoreLabel,
-      this.scoreText,
-    ]);
-
-    this.refreshScoreUI();
+  private emitScoreChangeEvent(pulse: boolean = false): void {
+    window.dispatchEvent(
+      new CustomEvent('pancake:scorechange', {
+        detail: { score: this.score, pulse },
+      })
+    );
   }
 
-  private refreshScoreUI(): void {
-    if (this.scoreText) {
-      this.scoreText.setText(this.score.toString());
-    }
-  }
-
-  private getHudCenterX(): number {
-    const view = this.scale.getViewPort();
-    return view.x + view.width / 2;
-  }
-
-  private getTextResolution(): number {
-    const configured = Number((this.game.config as { resolution?: number }).resolution);
-    if (Number.isFinite(configured) && configured > 0) {
-      return configured;
-    }
-    return Math.min(window.devicePixelRatio || 1, 2);
-  }
-
-  private cssPxToWorld(px: number): number {
-    const displayHeight = Math.max(1, this.scale.displaySize.height);
-    return px * (this.scale.height / displayHeight);
-  }
-
-  private getSafeAreaInsetTopPx(): number {
-    const probe = document.createElement('div');
-    probe.style.position = 'fixed';
-    probe.style.top = '0';
-    probe.style.left = '0';
-    probe.style.paddingTop = 'env(safe-area-inset-top)';
-    probe.style.visibility = 'hidden';
-    probe.style.pointerEvents = 'none';
-    document.body.appendChild(probe);
-    const inset = Number.parseFloat(window.getComputedStyle(probe).paddingTop) || 0;
-    probe.remove();
-    return inset;
-  }
-
-  private getScoreHudY(): number {
-    const view = this.scale.getViewPort();
-    const safeTopPx = this.isMobile ? SETTINGS_SAFE_TOP_MOBILE : SETTINGS_SAFE_TOP_DESKTOP;
-    const headerRowHalfHeightPx = 26;
-    const yOffsetPx = safeTopPx + this.getSafeAreaInsetTopPx() + headerRowHalfHeightPx;
-    return view.y + this.cssPxToWorld(yOffsetPx);
-  }
-
-  private getScoreHiddenY(): number {
-    return this.getScoreHudY() - this.cssPxToWorld(120);
-  }
-
-  private layoutScoreHud(): void {
-    this.scoreContainer.setX(this.getHudCenterX());
-    this.scoreContainer.setY(this.gameState === 'menu' ? this.getScoreHiddenY() : this.getScoreHudY());
+  private refreshScoreUI(pulse: boolean = false): void {
+    this.emitScoreChangeEvent(pulse);
   }
 
   private updateFlipScore(): void {
@@ -455,24 +358,13 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.score += gained;
-    this.refreshScoreUI();
+    this.refreshScoreUI(true);
 
     if (this.gameState === 'tutorial' && this.tutorialStep === 'wait_flip') {
       this.tutorialStep = 'completed';
       this.showTutorialPopup(
         'Great! Every 180° flip gives +1 point.\nKeep flipping to build your score.'
       );
-    }
-
-    if (this.scoreContainer) {
-      this.tweens.add({
-        targets: this.scoreContainer,
-        scaleX: 1.08,
-        scaleY: 1.08,
-        duration: 90,
-        yoyo: true,
-        ease: 'Quad.easeOut'
-      });
     }
 
     const center = this.pancake.getCenter();
@@ -736,9 +628,6 @@ export class GameScene extends Phaser.Scene {
     this.previousPancakeAngle = undefined;
     this.flipProgress = 0;
 
-    this.scoreContainer.setAlpha(0).setScale(1);
-    this.layoutScoreHud();
-
     this.menuOverlay?.destroy();
     this.menuContainer?.destroy();
     this.menuOverlay = undefined;
@@ -931,16 +820,6 @@ export class GameScene extends Phaser.Scene {
       },
     });
 
-    this.scoreContainer.setX(this.getHudCenterX());
-    this.tweens.add({
-      targets: this.scoreContainer,
-      y: this.getScoreHudY(),
-      alpha: 1,
-      duration: 600,
-      ease: 'Back.Out',
-      delay: 180,
-    });
-
     this.showTutorialPopup('Tap anywhere to spawn a pancake.');
   }
 
@@ -967,16 +846,6 @@ export class GameScene extends Phaser.Scene {
       },
     });
 
-    this.scoreContainer.setX(this.getHudCenterX());
-    // Score UI enters
-    this.tweens.add({
-      targets: this.scoreContainer,
-      y: this.getScoreHudY(),
-      alpha: 1,
-      duration: 600,
-      ease: 'Back.Out',
-      delay: 180,
-    });
   }
 
   private createSettingsUI(): void {
@@ -1207,7 +1076,6 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleResize(): void {
-    this.layoutScoreHud();
     this.layoutSettingsUI();
     this.layoutTutorialUI();
   }
