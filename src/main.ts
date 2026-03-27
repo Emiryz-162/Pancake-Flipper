@@ -10,12 +10,19 @@ import {
   VELOCITY_ITERATIONS,
 } from './utils/constants';
 
+const renderResolution = Math.min(window.devicePixelRatio || 1, 2);
+
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game-container',
   width: GAME_WIDTH,
   height: GAME_HEIGHT,
+  autoRound: false,
   backgroundColor: GAME_BG_COLOR,
+  render: {
+    antialias: true,
+    roundPixels: false,
+  },
   scale: {
     mode: Phaser.Scale.ENVELOP,
     autoCenter: Phaser.Scale.CENTER_BOTH,
@@ -33,6 +40,12 @@ const config: Phaser.Types.Core.GameConfig = {
   },
   scene: [GameScene],
 };
+
+(
+  config as Phaser.Types.Core.GameConfig & {
+    resolution: number;
+  }
+).resolution = renderResolution;
 
 const game = new Phaser.Game(config);
 

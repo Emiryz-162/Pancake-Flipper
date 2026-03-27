@@ -111,7 +111,7 @@ export const POINT_SFX_VOLUME = 0.55;
 
 // -- Settings Modal --
 export const SETTINGS_SAFE_TOP_DESKTOP = 45;
-export const SETTINGS_SAFE_TOP_MOBILE = 16;
+export const SETTINGS_SAFE_TOP_MOBILE = 120;
 export const SETTINGS_BUTTON_SIZE = 44;
 export const SETTINGS_BUTTON_RADIUS = 28;
 export const SETTINGS_BUTTON_MARGIN_RIGHT = 16;
