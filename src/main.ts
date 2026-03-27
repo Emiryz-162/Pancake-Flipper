@@ -1,8 +1,6 @@
 import Phaser from 'phaser';
 import { GameScene } from './scenes/GameScene';
 import {
-  GAME_WIDTH,
-  GAME_HEIGHT,
   GAME_BG_COLOR,
   GRAVITY_Y,
   CONSTRAINT_ITERATIONS,
@@ -15,8 +13,8 @@ const renderResolution = Math.min(window.devicePixelRatio || 1, 3);
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game-container',
-  width: GAME_WIDTH,
-  height: GAME_HEIGHT,
+  width: window.innerWidth,
+  height: window.innerHeight,
   autoRound: true,
   backgroundColor: GAME_BG_COLOR,
   render: {
@@ -24,9 +22,9 @@ const config: Phaser.Types.Core.GameConfig = {
     roundPixels: true,
   },
   scale: {
-    mode: Phaser.Scale.ENVELOP,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
-    expandParent: true,
+    mode: Phaser.Scale.RESIZE,
+    autoCenter: Phaser.Scale.NO_CENTER,
+    expandParent: false,
   },
   physics: {
     default: 'matter',
@@ -52,6 +50,23 @@ const game = new Phaser.Game(config);
 const getGameScene = (): GameScene | undefined => {
   const scene = game.scene.keys.GameScene;
   return scene instanceof GameScene ? scene : undefined;
+};
+
+const runWhenSceneReady = (
+  run: (scene: GameScene) => void,
+  attemptsLeft = 30
+): void => {
+  const scene = getGameScene();
+  if (scene) {
+    run(scene);
+    return;
+  }
+  if (attemptsLeft <= 0) {
+    return;
+  }
+  window.setTimeout(() => {
+    runWhenSceneReady(run, attemptsLeft - 1);
+  }, 50);
 };
 
 const menuUi = document.getElementById('menu-ui');
@@ -113,12 +128,12 @@ const updateScoreHud = (score: number, pulse: boolean): void => {
 
 playButton?.addEventListener('click', (event) => {
   event.preventDefault();
-  getGameScene()?.startGameFromUi();
+  runWhenSceneReady((scene) => scene.startGameFromUi());
 });
 
 tutorialButton?.addEventListener('click', (event) => {
   event.preventDefault();
-  getGameScene()?.startTutorialFromUi();
+  runWhenSceneReady((scene) => scene.startTutorialFromUi());
 });
 
 settingsButton?.addEventListener('click', (event) => {
@@ -126,12 +141,12 @@ settingsButton?.addEventListener('click', (event) => {
   if (isSettingsOpen) {
     return;
   }
-  getGameScene()?.toggleSettingsFromUi();
+  runWhenSceneReady((scene) => scene.toggleSettingsFromUi());
 });
 
 backButton?.addEventListener('click', (event) => {
   event.preventDefault();
-  getGameScene()?.returnToMainMenuFromUi();
+  runWhenSceneReady((scene) => scene.returnToMainMenuFromUi());
 });
 
 window.addEventListener('pancake:statechange', (event: Event) => {

@@ -1,8 +1,6 @@
 import {
   PAN_WIDTH,
   PAN_HEIGHT,
-  PAN_REST_X,
-  PAN_REST_Y,
   PAN_REST_ANGLE,
   PAN_TILT_ANGLE,
   PAN_PIVOT_TO_CENTER_X,
@@ -45,23 +43,28 @@ export class Pan {
   body: MatterJS.BodyType;
 
   private currentAngle = PAN_REST_ANGLE;
-  private currentCenterY = PAN_REST_Y;
-  private currentCenterX = PAN_REST_X;
+  private currentCenterY = 0;
+  private currentCenterX = 0;
   private angleHistory: number[] = [];
 
   private arm: Phaser.GameObjects.Image;
   private graphics: Phaser.GameObjects.Graphics;
 
   // World-space fixed pivot where the pan is held.
-  private pivotX = PAN_REST_X - PAN_PIVOT_TO_CENTER_X;
-  private pivotY = PAN_REST_Y;
+  private pivotX = 0;
+  private pivotY = 0;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
+    const restCenter = this.getRestCenter();
+    this.currentCenterX = restCenter.x;
+    this.currentCenterY = restCenter.y;
+    this.pivotX = restCenter.x - PAN_PIVOT_TO_CENTER_X;
+    this.pivotY = restCenter.y;
 
     this.body = scene.matter.add.rectangle(
-      PAN_REST_X,
-      PAN_REST_Y,
+      this.currentCenterX,
+      this.currentCenterY,
       PAN_WIDTH,
       PAN_HEIGHT,
       {
@@ -91,6 +94,10 @@ export class Pan {
   }
 
   update(isHolding: boolean): void {
+    const restCenter = this.getRestCenter();
+    this.pivotX = restCenter.x - PAN_PIVOT_TO_CENTER_X;
+    this.pivotY = restCenter.y;
+
     const targetAngle = isHolding ? PAN_TILT_ANGLE : PAN_REST_ANGLE;
     const lerp = isHolding ? PAN_RAISE_LERP : PAN_DROP_LERP;
 
@@ -121,10 +128,18 @@ export class Pan {
     bodyApi.setPosition(this.body, { x: bodyX, y: bodyY }, true);
     bodyApi.setAngle(this.body, this.currentAngle, true);
 
-    // Pivot remains fixed, only rotation updates.
+    this.arm.setPosition(this.pivotX + ARM_OFFSET_X, this.pivotY + ARM_OFFSET_Y);
     this.arm.setRotation(this.currentAngle);
 
     this.drawPanMetal(bodyX, bodyY);
+  }
+
+  private getRestCenter(): { x: number; y: number } {
+    const view = this.scene.scale.getViewPort();
+    return {
+      x: view.x + view.width / 2,
+      y: view.y + view.height * 0.7,
+    };
   }
 
   getAngularVelocity(): number {

@@ -4,8 +4,6 @@ import { Pan } from '../game/Pan';
 import { Pancake } from '../game/Pancake';
 import {
   GAME_BG_COLOR,
-  GAME_WIDTH,
-  GAME_HEIGHT,
   PANCAKE_RESPAWN_OFFSET_Y,
   PANCAKE_DESPAWN_MARGIN,
   PANCAKE_PENETRATION_PASSES,
@@ -304,7 +302,8 @@ export class GameScene extends Phaser.Scene {
     this.updateFlipScore();
     this.pancake.update();
 
-    if (this.pancake.isOutOfBounds(GAME_WIDTH, GAME_HEIGHT, PANCAKE_DESPAWN_MARGIN)) {
+    const view = this.scale.getViewPort();
+    if (this.pancake.isOutOfBounds(view.width, view.height, PANCAKE_DESPAWN_MARGIN)) {
       if (this.gameState === 'game' && !this.hasSubmittedScoreForCurrentPancake) {
         this.submitFinalScore(this.score);
         this.hasSubmittedScoreForCurrentPancake = true;
@@ -530,7 +529,8 @@ export class GameScene extends Phaser.Scene {
       this.applyMenuPancakeMotion(menuPancake);
       menuPancake.update();
 
-      if (menuPancake.isOutOfBounds(GAME_WIDTH, GAME_HEIGHT, MENU_PANCAKE_DESPAWN_MARGIN)) {
+      const view = this.scale.getViewPort();
+      if (menuPancake.isOutOfBounds(view.width, view.height, MENU_PANCAKE_DESPAWN_MARGIN)) {
         this.menuPancakeMotions.delete(menuPancake);
         menuPancake.destroy();
         this.menuPancakes.splice(i, 1);
