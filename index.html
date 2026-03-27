@@ -113,6 +113,14 @@
       right: 0;
     }
 
+    .icon-glyph {
+      width: 22px;
+      height: 22px;
+      object-fit: contain;
+      display: block;
+      pointer-events: none;
+    }
+
     .score-hud {
       position: absolute;
       left: 50%;
@@ -351,7 +359,7 @@
         Back
       </button>
       <button id="settings-button" class="icon-button" type="button" aria-label="Settings">
-        settings
+        <img class="icon-glyph" src="/assets/settings.png" alt="" />
       </button>
       <div id="score-hud" class="score-hud hidden" aria-live="polite" aria-label="Score">
         <span class="score-label">Score</span>

@@ -166,6 +166,3 @@ window.addEventListener('pancake:scorechange', (event: Event) => {
 
 syncSettingsButtonInteractivity();
 syncScoreHudVisibility();
-
-// Debug erisimi - prototype'da kullanilacak, ship'te kaldirilacak
-(window as unknown as Record<string, unknown>).__GAME__ = game;
