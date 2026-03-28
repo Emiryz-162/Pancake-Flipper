@@ -165,6 +165,55 @@
       animation: scorePop 170ms ease-out;
     }
 
+    .tutorial-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(45, 36, 30, 0.34);
+    }
+
+    .tutorial-card {
+      width: min(460px, calc(100vw - 32px));
+      border-radius: 22px;
+      background: #fcfbf8;
+      border: 2px solid #e8dfd1;
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.14);
+      padding: 28px 22px 20px;
+      display: grid;
+      gap: 18px;
+      justify-items: center;
+    }
+
+    .tutorial-text {
+      margin: 0;
+      font: 600 26px/1.3 "Segoe UI", "Trebuchet MS", sans-serif;
+      color: #4f4033;
+      text-align: center;
+      white-space: pre-line;
+      text-rendering: geometricPrecision;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tutorial-ok {
+      border: 0;
+      border-radius: 14px;
+      min-width: 138px;
+      height: 48px;
+      font: 700 24px/1 "Segoe UI", "Trebuchet MS", sans-serif;
+      color: #5f4d3f;
+      background: #f2ece0;
+      box-shadow: inset 0 0 0 2px #dfd3bf;
+      cursor: pointer;
+      transition: transform 120ms ease;
+    }
+
+    .tutorial-ok:active {
+      transform: scale(0.97);
+    }
+
     .menu-ui {
       position: relative;
       z-index: 40;
@@ -323,6 +372,15 @@
       .action-button {
         border-radius: 20px;
       }
+
+      .tutorial-card {
+        width: min(420px, calc(100vw - 24px));
+        padding: 24px 16px 16px;
+      }
+
+      .tutorial-text {
+        font-size: 22px;
+      }
     }
 
     @keyframes floaty {
@@ -367,6 +425,13 @@
       </div>
     </div>
   </header>
+
+  <div id="tutorial-overlay" class="tutorial-overlay hidden" role="dialog" aria-modal="true" aria-label="Tutorial">
+    <div id="tutorial-card" class="tutorial-card">
+      <p id="tutorial-text" class="tutorial-text"></p>
+      <button id="tutorial-ok" class="tutorial-ok" type="button">OK</button>
+    </div>
+  </div>
 
   <main id="menu-ui" class="menu-ui">
     <section class="menu-hero">

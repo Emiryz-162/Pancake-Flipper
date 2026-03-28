@@ -54,10 +54,10 @@ const getGameScene = (): GameScene | undefined => {
 
 const runWhenSceneReady = (
   run: (scene: GameScene) => void,
-  attemptsLeft = 30
+  attemptsLeft = 60
 ): void => {
   const scene = getGameScene();
-  if (scene) {
+  if (scene && scene.isUiReady()) {
     run(scene);
     return;
   }
@@ -76,6 +76,10 @@ const tutorialButton = document.getElementById('tutorial-button');
 const settingsButton = document.getElementById('settings-button') as HTMLButtonElement | null;
 const scoreHud = document.getElementById('score-hud');
 const scoreValue = document.getElementById('score-value');
+const tutorialOverlay = document.getElementById('tutorial-overlay');
+const tutorialCard = document.getElementById('tutorial-card');
+const tutorialText = document.getElementById('tutorial-text');
+const tutorialOk = document.getElementById('tutorial-ok');
 let currentState: 'menu' | 'game' | 'tutorial' = 'menu';
 let isSettingsOpen = false;
 
@@ -124,6 +128,12 @@ const updateScoreHud = (score: number, pulse: boolean): void => {
   // Restart animation on each score increment.
   void scoreHud.offsetWidth;
   scoreHud.classList.add('score-hud-pop');
+};
+
+const requestTutorialClose = (event?: Event): void => {
+  event?.preventDefault();
+  event?.stopPropagation();
+  window.dispatchEvent(new CustomEvent('pancake:tutorialclose'));
 };
 
 playButton?.addEventListener('click', (event) => {
@@ -178,6 +188,21 @@ window.addEventListener('pancake:scorechange', (event: Event) => {
   }
   updateScoreHud(detail.score, Boolean(detail.pulse));
 });
+
+window.addEventListener('pancake:tutorialpopup', (event: Event) => {
+  const detail = (event as CustomEvent<{ isOpen?: boolean; text?: string }>).detail;
+  if (!tutorialOverlay || !detail || typeof detail.isOpen !== 'boolean') {
+    return;
+  }
+  tutorialOverlay.classList.toggle('hidden', !detail.isOpen);
+  if (detail.isOpen && tutorialText) {
+    tutorialText.textContent = detail.text ?? '';
+  }
+});
+
+tutorialOverlay?.addEventListener('click', requestTutorialClose);
+tutorialOk?.addEventListener('click', requestTutorialClose);
+tutorialCard?.addEventListener('click', (event) => event.stopPropagation());
 
 syncSettingsButtonInteractivity();
 syncScoreHudVisibility();
