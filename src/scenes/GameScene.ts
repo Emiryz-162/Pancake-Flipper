@@ -383,7 +383,7 @@ export class GameScene extends Phaser.Scene {
     const center = this.pancake.getCenter();
     for (let i = 0; i < gained; i++) {
       this.spawnPointPopup(center.x, center.y);
-      if (this.settings.fx) {
+      if (this.settings.fx && this.cache.audio.exists('point')) {
         this.sound.play('point', { volume: POINT_SFX_VOLUME });
       }
       this.triggerHaptic('light');
@@ -416,6 +416,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createMusic(): void {
+    if (!this.cache.audio.exists('bgm')) {
+      console.warn('[pancake] Missing bgm audio in cache, skipping music init.');
+      return;
+    }
     this.backgroundMusic = this.sound.add('bgm', { loop: true, volume: 0.42 });
     this.applyMusicSetting();
     this.sound.once('unlocked', () => {
