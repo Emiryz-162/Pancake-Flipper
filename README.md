@@ -154,6 +154,8 @@ npm run preview
 ---
 
 ## 📸 Screenshots
+<img width="377" height="818" alt="image" src="https://github.com/user-attachments/assets/f7f2007f-230d-45ee-b6b1-da762aa1491d" />
+<img width="377" height="817" alt="image" src="https://github.com/user-attachments/assets/4ed78522-f649-461a-a848-cac170255d96" />
 
 
 ---
